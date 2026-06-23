@@ -1,0 +1,256 @@
+/* ===========================================================
+   Zoi — app controller: routing, theme, reminders, init
+   =========================================================== */
+const App = {
+  view: 'dashboard',
+  search: '',
+
+  init(){
+    Store.setUser(null); Store.load();          // base/guest data for theming the login screen
+    setLang(Store.data.settings.lang || 'en');
+    this.applyTheme();
+    this.injectIcons(document);
+    this.applyLang();
+    this.bindChrome();
+    this.startReminderLoop();
+    this.tickDate();
+    this.updateNotifBtn();
+    // flush pending cloud writes when the tab is hidden / closed
+    document.addEventListener('visibilitychange', ()=>{ if (document.visibilityState==='hidden') Store.flushNow(); });
+    window.addEventListener('pagehide', ()=>Store.flushNow());
+    Auth.start();                                // boots the app (session / guest / cloud) or shows login
+  },
+
+  hideSplash(){ const s=document.getElementById('bootSplash'); if(s){ s.classList.add('hide'); setTimeout(()=>s.remove(), 400); } },
+
+  // start the app for a given user (null = guest) — LOCAL mode
+  bootApp(email){
+    Auth.hideLogin();
+    this.hideSplash();
+    Store.goLocal();
+    Store.setUser(email); Store.load();
+    setLang(Store.data.settings.lang || 'en');
+    this.applyTheme();
+    this.applyLang();
+    this.updateUserChip();
+    this.go('dashboard');
+  },
+
+  // start the app for a signed-in server account — CLOUD mode (cross-device sync)
+  async bootCloud(user){
+    Auth.hideLogin();
+    this.hideSplash();
+    let serverData = null;
+    try { const r = await Api.getData(); serverData = r.data; } catch(e){ /* offline read */ }
+    Store.adoptCloud(user, serverData);
+    // personalize the greeting from the account name if it's still the default
+    const dn = Store.data.settings.name;
+    if (!dn || dn === 'there'){ Store.data.settings.name = (user.name || user.email || 'there').split(' ')[0]; }
+    if (!serverData) Store._push();   // brand-new account → persist the initial document
+    setLang(Store.data.settings.lang || 'en');
+    this.applyTheme();
+    this.applyLang();
+    this.updateUserChip();
+    this.go('dashboard');
+  },
+
+  updateUserChip(){
+    const u = Auth.current();
+    const name = u ? (u.name || u.email) : 'Guest';
+    const nm=document.getElementById('userName'), av=document.getElementById('userAv'), act=document.getElementById('userAct');
+    if (nm) nm.textContent = name;
+    if (av) av.textContent = (name||'G').trim().charAt(0).toUpperCase();
+    if (act){
+      if (Store.cloud){
+        const s = Store.syncState;
+        act.textContent = s==='saving'?'Saving…' : s==='error'?'Offline — retrying' : 'Synced ✓';
+      } else {
+        act.textContent = u ? t('auth.account') : t('auth.signin');
+      }
+    }
+  },
+  updateSyncBadge(){ this.updateUserChip(); },
+
+  // fill static [data-i18n] chrome + document lang
+  applyLang(){
+    setLang(Store.data.settings.lang || 'en');
+    document.documentElement.lang = getLang();
+    document.querySelectorAll('[data-i18n]').forEach(el=>{ el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-ph]').forEach(el=>{ el.placeholder = t(el.dataset.i18nPh); });
+    const vt = document.getElementById('viewTitle'); if (vt) vt.textContent = t('nav.'+this.view);
+  },
+
+  // replace any [data-ico] element's contents with its SVG icon
+  injectIcons(scope){
+    (scope||document).querySelectorAll('[data-ico]').forEach(el=>{
+      if (el._iconed && el._iconName===el.dataset.ico) return;
+      el.innerHTML = Icon.svg(el.dataset.ico);
+      el._iconed = true; el._iconName = el.dataset.ico;
+    });
+  },
+
+  bindChrome(){
+    document.getElementById('nav').addEventListener('click', e=>{
+      const b = e.target.closest('.nav-item'); if(!b) return;
+      this.go(b.dataset.view);
+      document.getElementById('sidebar').classList.remove('open');
+    });
+    document.getElementById('menuToggle').addEventListener('click',()=>document.getElementById('sidebar').classList.toggle('open'));
+
+    const search = document.getElementById('globalSearch');
+    search.addEventListener('input', e=>{
+      this.search = e.target.value;
+      // route searchable views; if on dashboard/settings jump to tasks when searching
+      if (['tasks','habits','thoughts','notes','selfcare'].includes(this.view)) this.renderView();
+      else if (this.search) this.go('tasks');
+    });
+
+    document.getElementById('notifBtn').addEventListener('click', ()=>this.maybeRequestNotif(true));
+
+    const host = document.getElementById('viewHost');
+    host.addEventListener('scroll', ()=>this.updateScrollCue(), {passive:true});
+    const cue = document.getElementById('scrollCue');
+    if (cue) cue.addEventListener('click', ()=>{
+      host.scrollBy({ top: Math.round(host.clientHeight*0.82), behavior:'smooth' });
+    });
+    window.addEventListener('resize', ()=>this.updateScrollCue());
+
+    const chip = document.getElementById('userChip');
+    if (chip) chip.addEventListener('click', ()=>this.go('settings'));
+  },
+
+  go(view){
+    this.view = view;
+    document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active', b.dataset.view===view));
+    document.getElementById('viewTitle').textContent = t('nav.'+view);
+    this.renderView();
+    document.getElementById('viewHost').scrollTop = 0;
+  },
+
+  renderView(){
+    const host = document.getElementById('viewHost');
+    const v = Views[this.view];
+    if (!v){ host.innerHTML = '<div class="empty">Unknown view</div>'; return; }
+    const searchable = ['tasks','habits','thoughts','notes','selfcare'].includes(this.view);
+    v.render(host, searchable ? this.search : '');
+    this.injectIcons(host);
+    this.animateCounts(host);
+    this.updateGlobalStreak();
+    requestAnimationFrame(()=>this.updateScrollCue());
+  },
+
+  // re-render current view in place (after data change)
+  refresh(){
+    // if in habit detail, keep it; detect by presence of backBtn
+    if (this.view==='habits' && document.getElementById('backBtn')){
+      // we're in a detail view; can't easily know id — just re-render list is fine,
+      // but better: leave detail as-is. Simplest: re-render list.
+      this.renderView();
+    } else {
+      this.renderView();
+    }
+  },
+
+  updateGlobalStreak(){
+    const habits = Store.habits();
+    const best = habits.reduce((m,h)=>Math.max(m, HabitLogic.currentStreak(h)), 0);
+    document.getElementById('globalStreakVal').textContent = best;
+  },
+
+  tickDate(){
+    document.getElementById('dateLabel').textContent = new Date().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+  },
+
+  /* ---------------- Theme ---------------- */
+  applyTheme(){
+    const s = Store.data.settings;
+    document.documentElement.style.setProperty('--accent', s.accent||'#7c5cff');
+    document.documentElement.style.setProperty('--accent-2', s.accent2||'#4ad6c8');
+    document.body.classList.toggle('anim-off', s.animations === false);
+    document.body.classList.toggle('no-ambient', s.ambient === false);
+    document.body.classList.toggle('light', s.theme === 'light');
+  },
+
+  // count-up animation for .count[data-to] elements
+  animateCounts(scope){
+    const els = (scope||document).querySelectorAll('.count[data-to]');
+    const reduce = document.body.classList.contains('anim-off');
+    els.forEach(el=>{
+      const to = +el.dataset.to || 0, suf = el.dataset.suffix || '';
+      if (reduce){ el.textContent = to + suf; return; }
+      const dur = 900, t0 = performance.now();
+      el.textContent = '0' + suf;
+      const step = (t)=>{ const p = Math.min(1,(t-t0)/dur); const e = 1-Math.pow(1-p,3); el.textContent = Math.round(to*e)+suf; if(p<1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    });
+  },
+
+  // show/animate the SVG scroll cue when content overflows on the dashboard
+  updateScrollCue(){
+    const cue = document.getElementById('scrollCue');
+    const host = document.getElementById('viewHost');
+    if (!cue || !host) return;
+    const overflow = host.scrollHeight - host.clientHeight > 80;
+    const show = this.view==='dashboard' && overflow && host.scrollTop < 40;
+    cue.classList.toggle('show', show);
+  },
+
+  /* ---------------- Notifications & reminders ---------------- */
+  updateNotifBtn(){
+    const btn = document.getElementById('notifBtn');
+    if (typeof Notification!=='undefined' && Notification.permission==='granted') btn.classList.add('on');
+    else btn.classList.remove('on');
+  },
+  async maybeRequestNotif(explicit=false){
+    if (typeof Notification==='undefined'){ if(explicit) toast('Notifications not supported here','warn'); return false; }
+    if (Notification.permission==='granted'){ if(explicit) toast('Reminders are on 🔔','success'); this.updateNotifBtn(); return true; }
+    if (Notification.permission==='denied'){ if(explicit) toast('Notifications blocked in browser settings','warn'); return false; }
+    try{
+      const p = await Notification.requestPermission();
+      this.updateNotifBtn();
+      if (p==='granted'){ toast('Reminders enabled 🔔','success'); return true; }
+      else { if(explicit) toast('Reminders not enabled','warn'); return false; }
+    }catch(e){ return false; }
+  },
+
+  notify(title, body){
+    // in-app toast always
+    toast(`${title} — ${body}`, 'warn', 'bell');
+    if (typeof Notification!=='undefined' && Notification.permission==='granted'){
+      try{ new Notification(title, { body, tag:title+body }); }catch(e){}
+    }
+  },
+
+  startReminderLoop(){
+    const check = ()=>{
+      const now = Date.now();
+      let changed = false;
+      // thought reminders
+      Store.data.thoughts.forEach(t=>{
+        if (t.reminderAt && !t.reminded && !t.resolved && t.reminderAt <= now){
+          t.reminded = true; changed = true;
+          this.notify('Parked thought', t.text.slice(0,120));
+        }
+      });
+      // habit reminders (once per day, if not yet complete)
+      const today = D.today();
+      const hm = `${String(new Date().getHours()).padStart(2,'0')}:${String(new Date().getMinutes()).padStart(2,'0')}`;
+      Store.habits().forEach(h=>{
+        if (!h.reminderTime) return;
+        if (!HabitLogic.scheduledOn(h, new Date())) return;
+        const flagKey = `notified:${h.id}:${today}`;
+        if (h.reminderTime===hm && !this._notifFlags) this._notifFlags={};
+        if (h.reminderTime===hm && this._notifFlags && !this._notifFlags[flagKey] && !HabitLogic.isComplete(h, today)){
+          (this._notifFlags = this._notifFlags||{})[flagKey]=true;
+          this.notify(h.name, "Time for your habit — don't break the streak.");
+        }
+      });
+      if (changed){ Store.save(); if (this.view==='thoughts') this.renderView(); }
+    };
+    check();
+    setInterval(check, 30000); // every 30s
+  }
+};
+window.App = App;
+
+document.addEventListener('DOMContentLoaded', ()=>App.init());

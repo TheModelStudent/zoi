@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zoi — Habits, Tasks & Notes</title>
+  <meta name="description" content="Zoi — a modern productivity app with habit streaks & stats, recurring/regular tasks, a thoughts parking lot, Notion-style notes, and cross-device sync." />
+  <meta name="theme-color" content="#0a0b10" />
+  <meta property="og:title" content="Zoi — Habits, Tasks & Notes" />
+  <meta property="og:description" content="A modern productivity app: habits, tasks, notes & self-care that sync across your devices." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237c5cff'/%3E%3Ctext x='16' y='23' font-size='20' font-family='sans-serif' font-weight='700' fill='%23fff' text-anchor='middle'%3EZ%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css?v=1.5.1" />
+</head>
+<body>
+  <!-- Boot splash (hidden once the app finishes loading) -->
+  <div id="bootSplash" role="status" aria-label="Loading Zoi">
+    <div class="bs-mark">Z</div>
+    <div class="bs-spin" aria-hidden="true"></div>
+  </div>
+
+  <!-- Ambient aurora + film grain -->
+  <div class="ambient" id="ambient" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <!-- App shell -->
+  <div id="app" class="app">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">Z</div>
+        <div class="brand-text">
+          <span class="brand-name">Zoi</span>
+          <span class="brand-sub" data-i18n="brand.tagline">stay consistent</span>
+        </div>
+      </div>
+
+      <nav class="nav" id="nav">
+        <button class="nav-item active" data-view="dashboard">
+          <span class="nav-ico" data-ico="grid"></span><span data-i18n="nav.dashboard">Dashboard</span>
+        </button>
+        <button class="nav-item" data-view="tasks">
+          <span class="nav-ico" data-ico="checkSquare"></span><span data-i18n="nav.tasks">Tasks</span>
+        </button>
+        <button class="nav-item" data-view="habits">
+          <span class="nav-ico" data-ico="habits"></span><span data-i18n="nav.habits">Habits</span>
+        </button>
+        <button class="nav-item" data-view="selfcare">
+          <span class="nav-ico" data-ico="heartPulse"></span><span data-i18n="nav.selfcare">Self-care</span>
+        </button>
+        <button class="nav-item" data-view="thoughts">
+          <span class="nav-ico" data-ico="parking"></span><span data-i18n="nav.thoughts">Thought Parking</span>
+        </button>
+        <button class="nav-item" data-view="notes">
+          <span class="nav-ico" data-ico="notes"></span><span data-i18n="nav.notes">Notes</span>
+        </button>
+        <button class="nav-item" data-view="settings">
+          <span class="nav-ico" data-ico="settings"></span><span data-i18n="nav.settings">Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="user-chip" id="userChip" title="Account">
+          <span class="user-av" id="userAv">G</span>
+          <span class="user-meta"><span class="user-name" id="userName">Guest</span><span class="user-act" id="userAct">Sign in</span></span>
+        </button>
+        <div class="streak-pill" id="globalStreak" title="Best current streak">
+          <span class="flame" data-ico="flame"></span><span id="globalStreakVal">0</span>
+          <span class="streak-lbl" data-i18n="streak.label">day streak</span>
+        </div>
+        <div class="sidebar-tip" id="dateLabel"></div>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn menu-toggle" id="menuToggle" aria-label="Menu" data-ico="menu"></button>
+        <div class="topbar-title" id="viewTitle">Dashboard</div>
+        <div class="topbar-actions">
+          <div class="search-wrap">
+            <span class="search-ico" data-ico="search"></span>
+            <input id="globalSearch" class="search" data-i18n-ph="search.placeholder" placeholder="Search habits, thoughts, notes…" aria-label="Search" />
+          </div>
+          <button class="icon-btn" id="notifBtn" title="Enable reminders" aria-label="Enable reminders" data-ico="bell"></button>
+        </div>
+      </header>
+
+      <section class="view-host" id="viewHost"></section>
+
+      <!-- SVG scroll-down cue -->
+      <button class="scroll-cue" id="scrollCue" aria-label="Scroll down for more">
+        <span class="sc-label">Scroll</span>
+        <svg class="sc-mouse" viewBox="0 0 30 46"><rect x="1.5" y="1.5" width="27" height="43" rx="13.5"/><circle class="sc-dot" cx="15" cy="11" r="2.8"/></svg>
+        <svg class="sc-chev" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+    </main>
+  </div>
+
+  <!-- Modal root -->
+  <div class="modal-root" id="modalRoot" aria-hidden="true"></div>
+  <!-- Toast root -->
+  <div class="toast-root" id="toastRoot"></div>
+  <!-- Confetti canvas -->
+  <canvas id="confetti" class="confetti"></canvas>
+
+  <!-- Google Identity Services — used when the server has GOOGLE_CLIENT_ID set
+       (delivered to the client via /api/config). The official button renders only then. -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <!-- Scripts (plain, ordered — works over file://) -->
+  <script src="js/icons.js?v=1.5.1"></script>
+  <script src="js/i18n.js?v=1.5.1"></script>
+  <script src="js/foods.js?v=1.5.1"></script>
+  <script src="js/api.js?v=1.5.1"></script>
+  <script src="js/store.js?v=1.5.1"></script>
+  <script src="js/auth.js?v=1.5.1"></script>
+  <script src="js/charts.js?v=1.5.1"></script>
+  <script src="js/views/dashboard.js?v=1.5.1"></script>
+  <script src="js/views/tasks.js?v=1.5.1"></script>
+  <script src="js/views/habits.js?v=1.5.1"></script>
+  <script src="js/views/selfcare.js?v=1.5.1"></script>
+  <script src="js/views/thoughts.js?v=1.5.1"></script>
+  <script src="js/views/notes.js?v=1.5.1"></script>
+  <script src="js/views/settings.js?v=1.5.1"></script>
+  <script src="js/app.js?v=1.5.1"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+{
+  "name": "zoi",
+  "version": "1.3.0",
+  "private": true,
+  "description": "Zoi — a modern dark-themed productivity app: habits with streaks & charts, recurring/regular tasks with subtasks, a thoughts parking lot, Notion-style notes, and self-care tracking.",
+  "keywords": [
+    "habit-tracker",
+    "tasks",
+    "productivity",
+    "notes",
+    "self-care",
+    "spa"
+  ],
+  "license": "MIT",
+  "scripts": {
+    "dev": "node --watch server.js",
+    "start": "node server.js",
+    "test": "node test/smoke.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.14.0",
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.5.2",
+    "helmet": "^8.2.0"
+  }
+}
