@@ -139,13 +139,33 @@ const AppData = {
     try { return { data: JSON.parse(row.data), updatedAt: row.updated_at }; }
     catch { return null; }
   },
+  // unconditional write (signup seeding / legacy clients)
   async put(userId, dataObj){
     const json = JSON.stringify(dataObj);
     const now = Date.now();
     await run(`INSERT INTO app_data (user_id, data, updated_at) VALUES (?, ?, ?)
-               ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
+               ON CONFLICT(user_id) DO UPDATE SET data = excluded.data,
+                 updated_at = MAX(excluded.updated_at, app_data.updated_at + 1)`,
       [userId, json, now]);
-    return now;
+    return (await get('SELECT updated_at FROM app_data WHERE user_id = ?', [userId])).updated_at;
+  },
+  // compare-and-swap write: succeeds only if the stored version is still the
+  // one the client last saw (baseUpdatedAt; null = "I believe there is no doc").
+  // A single conditional statement, so two racing devices can't both win.
+  // Returns the new updatedAt, or null on a version conflict.
+  async putIfVersion(userId, dataObj, baseUpdatedAt){
+    const json = JSON.stringify(dataObj);
+    const now = Date.now();
+    let r;
+    if (baseUpdatedAt == null) {
+      r = await run('INSERT INTO app_data (user_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO NOTHING',
+        [userId, json, now]);
+    } else {
+      r = await run('UPDATE app_data SET data = ?, updated_at = MAX(?, updated_at + 1) WHERE user_id = ? AND updated_at = ?',
+        [json, now, userId, baseUpdatedAt]);
+    }
+    if (!r.rowsAffected) return null;
+    return (await get('SELECT updated_at FROM app_data WHERE user_id = ?', [userId])).updated_at;
   }
 };
 
@@ -159,4 +179,4 @@ const Stats = {
 
 async function purge(){ await Sessions.purgeExpired(); await Tokens.purgeExpired(); }
 
-module.exports = { db, DB_PATH, init, Users, Sessions, Tokens, AppData, Stats, publicUser };
+module.exports = { db, DB_PATH, IS_FILE, init, Users, Sessions, Tokens, AppData, Stats, publicUser };

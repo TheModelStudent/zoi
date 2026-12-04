@@ -10,6 +10,7 @@ const rateLimit = require('express-rate-limit');
 const { db, Users, AppData, Sessions, publicUser } = require('./db');
 const V = require('./validate');
 const log = require('./logger');
+const mailer = require('./mail');
 const {
   hashPassword, verifyPassword, issueSession, clearSession,
   setSessionCookie, clearSessionCookie, requireAuth,
@@ -29,9 +30,15 @@ const remember = (req) => req.body.remember === true || req.body.remember === 't
 
 async function startSession(res, userId, rememberMe){ setSessionCookie(res, await issueSession(userId, rememberMe), rememberMe); }
 
-// "deliver" a recovery/verification link. No email transport is wired, so we
-// log it (and, outside production, return it so it can be tested end-to-end).
-function deliverLink(kind, user, url){
+// Deliver a recovery/verification link. With SMTP configured it is emailed and
+// never echoed back. Without it (or if sending fails) the link is logged and,
+// outside production, returned so the app can show it on screen — that's how
+// the self-contained Mac app does password resets with no mail server.
+async function deliverLink(kind, user, url){
+  if (mailer.enabled()) {
+    try { if (await mailer.send(kind, user, url)) return undefined; }
+    catch (e){ log.error('mail.failed', { kind, to: user.email, error: e.message }); }
+  }
   log.info('mail.link', { kind, to: user.email, url });
   return isProd ? undefined : url;
 }
@@ -50,8 +57,12 @@ router.use(['/auth/login', '/auth/signup', '/auth/oauth', '/auth/forgot', '/auth
    hardcoding anything. The Google client id is public by design. */
 router.get('/config', (req, res) => {
   res.json({
-    googleClientId: process.env.GOOGLE_CLIENT_ID || null,
-    appleEnabled: !!process.env.APPLE_CLIENT_ID
+    // Google refuses sign-in inside embedded app windows, so the Mac app
+    // offers email accounts only; the website keeps Google sign-in.
+    googleClientId: process.env.ZOI_DESKTOP === '1' ? null : (process.env.GOOGLE_CLIENT_ID || null),
+    appleEnabled: !!process.env.APPLE_CLIENT_ID,
+    desktop: process.env.ZOI_DESKTOP === '1',
+    mail: mailer.enabled()
   });
 });
 
@@ -68,7 +79,7 @@ router.post('/auth/signup', wrap(async (req, res) => {
   log.info('auth.signup', { userId: user.id, ip: ip(req) });
 
   // fire-and-document email verification (no transport wired)
-  const link = deliverLink('verify', user, `${baseUrl(req)}/?verify=${await createToken(user.id, 'verify', VERIFY_TTL)}`);
+  const link = await deliverLink('verify', user, `${baseUrl(req)}/?verify=${await createToken(user.id, 'verify', VERIFY_TTL)}`);
   res.status(201).json({ user: publicUser(user), verifyUrl: link });
 }));
 
@@ -176,7 +187,7 @@ router.post('/auth/forgot', wrap(async (req, res) => {
   const user = await Users.byEmail(email);
   let resetUrl;
   if (user && user.provider === 'email') {
-    resetUrl = deliverLink('reset', user, `${baseUrl(req)}/?reset=${await createToken(user.id, 'reset', RESET_TTL)}`);
+    resetUrl = await deliverLink('reset', user, `${baseUrl(req)}/?reset=${await createToken(user.id, 'reset', RESET_TTL)}`);
     log.info('auth.reset.request', { userId: user.id, ip: ip(req) });
   }
   // generic response — never reveal whether an account exists
@@ -204,7 +215,7 @@ router.post('/auth/verify', wrap(async (req, res) => {
 
 router.post('/auth/resend-verify', requireAuth, wrap(async (req, res) => {
   if (req.user.emailVerified) return res.json({ ok: true, alreadyVerified: true });
-  const link = deliverLink('verify', req.user, `${baseUrl(req)}/?verify=${await createToken(req.user.id, 'verify', VERIFY_TTL)}`);
+  const link = await deliverLink('verify', req.user, `${baseUrl(req)}/?verify=${await createToken(req.user.id, 'verify', VERIFY_TTL)}`);
   res.json({ ok: true, verifyUrl: link });
 }));
 
@@ -214,9 +225,23 @@ router.get('/data', requireAuth, wrap(async (req, res) => {
   res.json({ data: row ? row.data : null, updatedAt: row ? row.updatedAt : null });
 }));
 
+// Versioned write. Clients send baseUpdatedAt (the version they last synced);
+// if another device wrote in between, we answer 409 with the current server
+// document so the client can merge and retry. Omitting baseUpdatedAt keeps the
+// old last-write-wins behavior for older clients.
 router.put('/data', requireAuth, wrap(async (req, res) => {
   const data = V.appData(req.body.data);
-  const updatedAt = await AppData.put(req.user.id, data);
+  if (!('baseUpdatedAt' in req.body)) {
+    return res.json({ ok: true, updatedAt: await AppData.put(req.user.id, data) });
+  }
+  const base = req.body.baseUpdatedAt == null ? null : Number(req.body.baseUpdatedAt);
+  if (base !== null && !Number.isFinite(base)) return res.status(400).json({ error: 'Invalid baseUpdatedAt' });
+  const updatedAt = await AppData.putIfVersion(req.user.id, data, base);
+  if (updatedAt === null) {
+    const cur = await AppData.get(req.user.id);
+    log.info('sync.conflict', { userId: req.user.id, base, server: cur && cur.updatedAt });
+    return res.status(409).json({ error: 'conflict', data: cur ? cur.data : null, updatedAt: cur ? cur.updatedAt : null });
+  }
   res.json({ ok: true, updatedAt });
 }));
 

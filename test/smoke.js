@@ -71,6 +71,43 @@ const cookieOf = (res) => (res.headers.get('set-cookie') || '').split(';')[0];
     const got = await (await api('GET', '/api/data', undefined, cookie)).json();
     assert.equal(got.data.tasks[0].title, 'hi');
   });
+  /* ---- versioned sync: two devices, one account ---- */
+  let v1;
+  await check('versioned PUT with the current version succeeds and returns a newer one', async () => {
+    const cur = await (await api('GET', '/api/data', undefined, cookie)).json();
+    const r = await api('PUT', '/api/data', { data: { tasks: [{ id: 't', title: 'device A' }] }, baseUpdatedAt: cur.updatedAt }, cookie);
+    assert.equal(r.status, 200);
+    v1 = (await r.json()).updatedAt;
+    assert.ok(v1 > cur.updatedAt, 'version did not advance');
+  });
+  await check('stale device is refused (409) and handed the newer document', async () => {
+    const stale = v1 - 1;     // device B still holds an older copy
+    const r = await api('PUT', '/api/data', { data: { tasks: [{ id: 't', title: 'device B (stale)' }] }, baseUpdatedAt: stale }, cookie);
+    assert.equal(r.status, 409);
+    const body = await r.json();
+    assert.equal(body.data.tasks[0].title, 'device A');
+    assert.equal(body.updatedAt, v1);
+    const now = await (await api('GET', '/api/data', undefined, cookie)).json();
+    assert.equal(now.data.tasks[0].title, 'device A', 'stale write overwrote newer data');
+  });
+  await check('"no document yet" write is refused when one exists (409)', async () => {
+    const r = await api('PUT', '/api/data', { data: { tasks: [] }, baseUpdatedAt: null }, cookie);
+    assert.equal(r.status, 409);
+  });
+  await check('retry with the server version after merging succeeds', async () => {
+    const r = await api('PUT', '/api/data', { data: { tasks: [{ id: 't', title: 'device A' }, { id: 'u', title: 'device B' }] }, baseUpdatedAt: v1 }, cookie);
+    assert.equal(r.status, 200);
+    const now = await (await api('GET', '/api/data', undefined, cookie)).json();
+    assert.equal(now.data.tasks.length, 2);
+  });
+  await check('versioned PUT rejects a malformed version (400)', async () => {
+    assert.equal((await api('PUT', '/api/data', { data: {}, baseUpdatedAt: 'abc' }, cookie)).status, 400);
+  });
+  await check('public config reports provider + desktop flags', async () => {
+    const c = await (await fetch(BASE + '/api/config')).json();
+    assert.ok('googleClientId' in c && 'desktop' in c && 'mail' in c);
+  });
+
   await check('cross-origin POST blocked by CSRF guard (403)', async () => {
     const r = await fetch(BASE + '/api/auth/login', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'Origin': 'http://evil.example' }, body: '{}'

@@ -15,9 +15,17 @@ const App = {
     this.startReminderLoop();
     this.tickDate();
     this.updateNotifBtn();
+    Sky.start();                                 // the living skyworld canvas
+    this.applyTheme();                           // re-apply — 'auto' follows the sky's daylight
     // flush pending cloud writes when the tab is hidden / closed
-    document.addEventListener('visibilitychange', ()=>{ if (document.visibilityState==='hidden') Store.flushNow(); });
+    document.addEventListener('visibilitychange', ()=>{
+      if (document.visibilityState==='hidden') Store.flushNow();
+      else Store.pull();                       // catch up on edits from other devices
+    });
     window.addEventListener('pagehide', ()=>Store.flushNow());
+    window.addEventListener('focus', ()=>Store.pull());
+    window.addEventListener('online', ()=>Store.flushNow());
+    setInterval(()=>{ if (document.visibilityState==='visible') Store.pull(); }, 45000);
     Auth.start();                                // boots the app (session / guest / cloud) or shows login
   },
 
@@ -33,6 +41,7 @@ const App = {
     this.applyTheme();
     this.applyLang();
     this.updateUserChip();
+    Intro.maybePlay();
     this.go('dashboard');
   },
 
@@ -40,17 +49,21 @@ const App = {
   async bootCloud(user){
     Auth.hideLogin();
     this.hideSplash();
-    let serverData = null;
-    try { const r = await Api.getData(); serverData = r.data; } catch(e){ /* offline read */ }
-    Store.adoptCloud(user, serverData);
+    // Only a successful read counts as "the server's document". A failed read
+    // must never be mistaken for an empty account — that used to push defaults
+    // over the real data. Offline, we work from the local mirror instead.
+    let fetched = null;
+    try { fetched = await Api.getData(); } catch(e){ /* offline / server hiccup */ }
+    if (fetched) Store.adoptCloud(user, fetched.data, fetched.updatedAt);
+    else { Store.adoptOffline(user); toast('Offline — your changes will sync when the connection returns', 'warn'); }
     // personalize the greeting from the account name if it's still the default
     const dn = Store.data.settings.name;
-    if (!dn || dn === 'there'){ Store.data.settings.name = (user.name || user.email || 'there').split(' ')[0]; }
-    if (!serverData) Store._push();   // brand-new account → persist the initial document
+    if (!dn || dn === 'there'){ Store.data.settings.name = (user.name || user.email || 'there').split(' ')[0]; Store.save(); }
     setLang(Store.data.settings.lang || 'en');
     this.applyTheme();
     this.applyLang();
     this.updateUserChip();
+    Intro.maybePlay();
     this.go('dashboard');
   },
 
@@ -90,12 +103,23 @@ const App = {
   },
 
   bindChrome(){
-    document.getElementById('nav').addEventListener('click', e=>{
+    const overlay = document.getElementById('menuOverlay');
+    const nav = document.getElementById('nav');
+    nav.addEventListener('click', e=>{
       const b = e.target.closest('.nav-item'); if(!b) return;
       this.go(b.dataset.view);
-      document.getElementById('sidebar').classList.remove('open');
     });
-    document.getElementById('menuToggle').addEventListener('click',()=>document.getElementById('sidebar').classList.toggle('open'));
+    overlay.addEventListener('click', e=>{
+      const b = e.target.closest('.nav-item');
+      if (b){ this.go(b.dataset.view); overlay.classList.remove('open'); return; }
+      if (e.target === overlay) overlay.classList.remove('open');
+    });
+    document.getElementById('menuToggle').addEventListener('click',()=>overlay.classList.add('open'));
+    document.getElementById('menuClose').addEventListener('click',()=>overlay.classList.remove('open'));
+    document.addEventListener('keydown', e=>{ if (e.key==='Escape') overlay.classList.remove('open'); });
+    const home = document.getElementById('brandHome');
+    if (home) home.addEventListener('click',()=>this.go('dashboard'));
+    this.startCursorHalo();
 
     const search = document.getElementById('globalSearch');
     search.addEventListener('input', e=>{
@@ -117,6 +141,30 @@ const App = {
 
     const chip = document.getElementById('userChip');
     if (chip) chip.addEventListener('click', ()=>this.go('settings'));
+
+    const palBtn = document.getElementById('palBtn');
+    if (palBtn) palBtn.addEventListener('click', ()=>Palette.toggle());
+    const fp = document.getElementById('focusPill');
+    if (fp) fp.addEventListener('click', ()=>this.go('focus'));
+  },
+
+  /* decorative trailing halo — native cursor stays */
+  startCursorHalo(){
+    const c = document.getElementById('cursorHalo');
+    if (!c || matchMedia('(hover: none)').matches) return;
+    let tx=-100, ty=-100, x=-100, y=-100, shown=false;
+    addEventListener('pointermove', e=>{
+      tx=e.clientX; ty=e.clientY;
+      if (!shown){ shown=true; c.classList.add('on'); x=tx; y=ty; }
+    }, {passive:true});
+    addEventListener('pointerdown', ()=>c.classList.add('press'));
+    addEventListener('pointerup', ()=>c.classList.remove('press'));
+    const step = ()=>{
+      x += (tx-x)*.16; y += (ty-y)*.16;
+      c.style.transform = `translate(${x}px,${y}px)`;
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   },
 
   go(view){
@@ -136,7 +184,25 @@ const App = {
     this.injectIcons(host);
     this.animateCounts(host);
     this.updateGlobalStreak();
+    Game.sync();
     requestAnimationFrame(()=>this.updateScrollCue());
+  },
+
+  // another device's changes were merged in: re-render, but never yank the
+  // view out from under someone mid-typing — wait until they leave the field
+  refreshFromSync(){
+    const a = document.activeElement;
+    const typing = a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+    const modal = document.getElementById('modalRoot');
+    if (typing || (modal && modal.classList.contains('open'))){
+      if (!this._syncDeferred){
+        this._syncDeferred = true;
+        document.addEventListener('focusout', ()=>{ this._syncDeferred = false; setTimeout(()=>this.refreshFromSync(), 0); }, { once:true });
+      }
+      return;
+    }
+    this.updateGlobalStreak();
+    this.renderView();
   },
 
   // re-render current view in place (after data change)
@@ -164,11 +230,26 @@ const App = {
   /* ---------------- Theme ---------------- */
   applyTheme(){
     const s = Store.data.settings;
-    document.documentElement.style.setProperty('--accent', s.accent||'#7c5cff');
-    document.documentElement.style.setProperty('--accent-2', s.accent2||'#4ad6c8');
+    // v6 migration — adopt the living sky + clock-following theme once
+    if (s.sky === undefined){ s.sky = 'auto'; if (s.theme === 'dark') s.theme = 'auto'; }
+    let a = s.accent || '#8fd4ff', b = s.accent2 || '#4d7cff';
+    // old default accent pairs (v2 purple, v3 gold) migrate to the v4 cinema blues
+    if ((a === '#7c5cff' && b === '#4ad6c8') || (a === '#e3c27e' && b === '#9db8ff')){
+      a = '#8fd4ff'; b = '#4d7cff'; s.accent = a; s.accent2 = b;
+    }
+    document.documentElement.style.setProperty('--accent', a);
+    document.documentElement.style.setProperty('--accent-2', b);
     document.body.classList.toggle('anim-off', s.animations === false);
     document.body.classList.toggle('no-ambient', s.ambient === false);
-    document.body.classList.toggle('light', s.theme === 'light');
+    // let the sky re-resolve its scene + re-tint the UI vars first,
+    // so 'auto' theme reads the fresh scene's daylight
+    if (window.Sky && Sky._cv){
+      Sky.refresh();
+      const sc = Sky.SCENES[Sky._sceneName];
+      if (sc) Sky._applyUi(sc.ui);
+    }
+    const light = s.theme === 'light' || (s.theme === 'auto' && window.Sky && Sky.isDaylight());
+    document.body.classList.toggle('light', light);
   },
 
   // count-up animation for .count[data-to] elements

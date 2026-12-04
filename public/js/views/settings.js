@@ -2,12 +2,12 @@
    Zoi — Settings
    =========================================================== */
 const ACCENTS = [
-  {a:'#7c5cff', b:'#4ad6c8', name:'Nebula'},
-  {a:'#f472b6', b:'#a78bfa', name:'Bloom'},
-  {a:'#34d399', b:'#60a5fa', name:'Aurora'},
-  {a:'#fb923c', b:'#fbbf24', name:'Sunset'},
-  {a:'#f87171', b:'#f472b6', name:'Ember'},
-  {a:'#60a5fa', b:'#22d3ee', name:'Ocean'}
+  {a:'#8fd4ff', b:'#4d7cff', name:'Ice'},
+  {a:'#ff4655', b:'#ff8a70', name:'Crimson'},
+  {a:'#c9d4e0', b:'#7d93ab', name:'Silver'},
+  {a:'#6ee2f2', b:'#3f8fd6', name:'Lagoon'},
+  {a:'#57d9a3', b:'#2eb87e', name:'Neo Mint'},
+  {a:'#ffb45c', b:'#ff6f4d', name:'Sunset'}
 ];
 
 Views.settings = {
@@ -39,7 +39,13 @@ Views.settings = {
         <div class="card">
           <h4 class="card-title">${Icon.svg('palette',{size:14})} ${t('set.appearance')}</h4>
           <label class="field"><span>${t('set.theme')}</span>
-            <div class="seg" id="themeSeg"><button data-th="dark" class="${s.theme!=='light'?'sel':''}">${Icon.svg('moon',{size:14})} ${t('set.dark')}</button><button data-th="light" class="${s.theme==='light'?'sel':''}">${Icon.svg('sun',{size:14})} ${t('set.light')}</button></div>
+            <div class="seg" id="themeSeg"><button data-th="auto" class="${s.theme==='auto'?'sel':''}">${Icon.svg('sunrise',{size:14})} ${t('set.themeAuto')}</button><button data-th="dark" class="${s.theme!=='light'&&s.theme!=='auto'?'sel':''}">${Icon.svg('moon',{size:14})} ${t('set.dark')}</button><button data-th="light" class="${s.theme==='light'?'sel':''}">${Icon.svg('sun',{size:14})} ${t('set.light')}</button></div>
+          </label>
+          <label class="field"><span>${t('set.sky')}</span>
+            <div class="sky-pick" id="skyPick">
+              ${Sky.ORDER.map(k=>`<button class="chip ${(s.sky||'auto')===k?'active':''}" data-sky="${k}">${t('sky.'+k)}</button>`).join('')}
+            </div>
+            <p style="color:var(--muted);font-size:12px;margin:10px 0 0">${t('set.skySub')}</p>
           </label>
           <label class="field" style="margin-bottom:0"><span>${t('set.language')}</span>
             <select class="select" id="langSel">${Object.keys(LANG_LABELS).map(l=>`<option value="${l}" ${getLang()===l?'selected':''}>${LANG_LABELS[l]}</option>`).join('')}</select>
@@ -64,6 +70,15 @@ Views.settings = {
             <div><div style="font-weight:600">${t('set.ambient')}</div><div style="color:var(--muted);font-size:12.5px">${t('set.ambientSub')}</div></div>
             <div class="switch ${s.ambient!==false?'on':''}" id="ambientSwitch" role="switch" tabindex="0"></div>
           </div>
+          <div class="toggle-row">
+            <div><div style="font-weight:600">${t('set.sound')}</div><div style="color:var(--muted);font-size:12.5px">${t('set.soundSub')}</div></div>
+            <div class="switch ${s.sound!==false?'on':''}" id="soundSwitch" role="switch" tabindex="0"></div>
+          </div>
+          <div class="toggle-row">
+            <div><div style="font-weight:600">${t('set.intro')}</div><div style="color:var(--muted);font-size:12.5px">${t('set.introSub')}</div></div>
+            <div class="switch ${s.intro!==false?'on':''}" id="introSwitch" role="switch" tabindex="0"></div>
+          </div>
+          <button class="btn sm" id="replayIntro" style="margin-top:14px">${Icon.svg('film',{size:14})} ${t('set.replayIntro')}</button>
         </div>
 
         <div class="card">
@@ -86,13 +101,23 @@ Views.settings = {
 
         <div class="card">
           <h4 class="card-title">${Icon.svg('database',{size:14})} ${t('set.data')}</h4>
-          <p style="color:var(--muted);font-size:13px;margin:0 0 14px">${t('set.dataSub',{h:stats.habits,l:stats.logs,t:stats.thoughts,n:stats.notes})}</p>
+          <p style="color:var(--muted);font-size:13px;margin:0 0 14px">${t('set.dataCounts',{h:stats.habits,l:stats.logs,t:stats.thoughts,n:stats.notes})} ${
+            window.zoiDesktop ? t('set.whereMac') : (Store.cloud ? t('set.whereCloud') : t('set.whereBrowser'))}</p>
+          ${window.zoiDesktop ? `<div class="data-file">
+            <span class="df-label">${Icon.svg('folder',{size:13})} ${t('set.savedOnMac')}</span>
+            <code class="df-path" id="dfPath">…</code>
+            <span class="df-when" id="dfWhen"></span>
+            <div class="btn-row" style="margin-top:12px">
+              <button class="btn sm" id="dfReveal">${Icon.svg('search',{size:14})} ${t('set.showFinder')}</button>
+              <button class="btn sm ghost" id="dfMove">${Icon.svg('folder',{size:14})} ${t('set.changeFolder')}</button>
+            </div>
+          </div>` : ''}
           <div class="btn-row">
-            <button class="btn sm" id="exportBtn">${Icon.svg('download',{size:14})} ${t('set.export')}</button>
-            <button class="btn sm" id="importBtn">${Icon.svg('upload',{size:14})} ${t('set.import')}</button>
+            <button class="btn sm" id="exportBtn">${Icon.svg('download',{size:14})} ${window.zoiDesktop ? t('set.exportFile') : t('set.export')}</button>
+            <button class="btn sm" id="importBtn">${Icon.svg('upload',{size:14})} ${window.zoiDesktop ? t('set.importFile') : t('set.import')}</button>
             <button class="btn sm danger" id="resetBtn">${Icon.svg('trash',{size:14})} ${t('set.clear')}</button>
           </div>
-          <input type="file" id="importFile" accept="application/json" style="display:none"/>
+          <input type="file" id="importFile" accept="application/json,.json" style="display:none"/>
         </div>
 
         <div class="card">
@@ -115,6 +140,11 @@ Views.settings = {
     host.querySelector('#weekSeg').addEventListener('click', e=>{ const b=e.target.closest('[data-w]'); if(!b)return; s.weekStart=+b.dataset.w; Store.save(); host.querySelectorAll('#weekSeg button').forEach(x=>x.classList.toggle('sel',x===b)); });
 
     host.querySelector('#themeSeg').addEventListener('click', e=>{ const b=e.target.closest('[data-th]'); if(!b)return; s.theme=b.dataset.th; Store.save(); App.applyTheme(); App.go('settings'); });
+    host.querySelector('#skyPick').addEventListener('click', e=>{
+      const b=e.target.closest('[data-sky]'); if(!b)return;
+      s.sky=b.dataset.sky; Store.save(); App.applyTheme();
+      host.querySelectorAll('#skyPick .chip').forEach(x=>x.classList.toggle('active',x===b));
+    });
     host.querySelector('#langSel').addEventListener('change', e=>{ s.lang=e.target.value; Store.save(); setLang(s.lang); App.applyLang(); App.go('settings'); });
 
     host.querySelector('#accentPick').addEventListener('click', e=>{ const sw=e.target.closest('[data-a]'); if(!sw)return; s.accent=sw.dataset.a; s.accent2=sw.dataset.b; Store.save(); App.applyTheme(); host.querySelectorAll('.swatch').forEach(x=>x.classList.toggle('active',x===sw)); });
@@ -123,15 +153,30 @@ Views.settings = {
     animSw.addEventListener('click', ()=>{ s.animations = !animSw.classList.contains('on'); animSw.classList.toggle('on'); Store.save(); App.applyTheme(); });
     const ambSw = host.querySelector('#ambientSwitch');
     ambSw.addEventListener('click', ()=>{ s.ambient = !ambSw.classList.contains('on'); ambSw.classList.toggle('on'); Store.save(); App.applyTheme(); });
+    const sndSw = host.querySelector('#soundSwitch');
+    sndSw.addEventListener('click', ()=>{ s.sound = !sndSw.classList.contains('on'); sndSw.classList.toggle('on'); Store.save(); if(s.sound) Sound.play('complete'); });
+    const intSw = host.querySelector('#introSwitch');
+    intSw.addEventListener('click', ()=>{ s.intro = !intSw.classList.contains('on'); intSw.classList.toggle('on'); Store.save(); });
+    host.querySelector('#replayIntro').addEventListener('click', ()=>Intro.play());
 
     host.querySelector('#goalWater').addEventListener('input', e=>{ s.waterGoal=Math.max(0,+e.target.value||0); Store.save(); });
     host.querySelector('#goalCal').addEventListener('input', e=>{ s.calorieGoal=Math.max(0,+e.target.value||0); Store.save(); });
     host.querySelector('#goalProt').addEventListener('input', e=>{ s.proteinGoal=Math.max(0,+e.target.value||0); Store.save(); });
 
     host.querySelector('#enableNotif').addEventListener('click', async ()=>{ await App.maybeRequestNotif(true); App.go('settings'); });
-    host.querySelector('#exportBtn').addEventListener('click', this.exportData);
-    host.querySelector('#importBtn').addEventListener('click',()=>host.querySelector('#importFile').click());
+    host.querySelector('#exportBtn').addEventListener('click', ()=>this.exportData());
+    host.querySelector('#importBtn').addEventListener('click', ()=>this.importData());
     host.querySelector('#importFile').addEventListener('change', e=>this.importData(e));
+    if (window.zoiDesktop){
+      this.showDataFile(host);
+      host.querySelector('#dfReveal').addEventListener('click', ()=>zoiDesktop.reveal(Store.KEY));
+      host.querySelector('#dfMove').addEventListener('click', async ()=>{
+        const r = await zoiDesktop.chooseFolder(); if (!r) return;
+        Store._writeFile(true);                        // put the current data in the new folder
+        this.showDataFile(host);
+        toast(t('set.folderMoved',{dir:r.display}), 'success');
+      });
+    }
     host.querySelector('#resetBtn').addEventListener('click', this.resetData);
     host.querySelector('#seedBtn').addEventListener('click', this.seedData);
   },
@@ -241,30 +286,64 @@ Views.settings = {
     });
   },
 
-  exportData(){
-    const blob = new Blob([JSON.stringify(Store.data, null, 2)], {type:'application/json'});
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = `zoi-backup-${D.today()}.json`; a.click();
-    URL.revokeObjectURL(url);
-    toast('Backup downloaded','success');
+  // Mac app: where the data file lives + when it was last written
+  async showDataFile(host){
+    try {
+      const info = await zoiDesktop.fileInfo(Store.KEY);
+      const p = host.querySelector('#dfPath'), w = host.querySelector('#dfWhen');
+      if (p) p.textContent = info.display;
+      if (w) w.textContent = info.savedAt ? t('set.lastSaved',{time:new Date(info.savedAt).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}) : '';
+    } catch(e){}
   },
 
-  importData(e){
-    const file = e.target.files[0]; if(!file) return;
-    const reader = new FileReader();
-    reader.onload = ()=>{
-      try{
-        const data = JSON.parse(reader.result);
-        if (!data.habits) throw new Error('Invalid file');
-        Store.data = Object.assign(structuredClone(DEFAULTS), data);
-        Store.data.settings = Object.assign(structuredClone(DEFAULTS.settings), data.settings||{});
-        Store.data.tasks = (Store.data.tasks||[]).map(normalizeTask); // forward-migrate older backups
-        Store.save(); setLang(Store.data.settings.lang||'en'); App.applyTheme(); App.applyLang(); App.go('settings');
-        toast('Data imported','success');
-      }catch(err){ toast('Could not import file','error'); }
-    };
-    reader.readAsText(file);
+  // Export = the same file format the Mac app saves automatically
+  async exportData(){
+    const name = `Zoi Backup ${D.today()}.json`;
+    const text = Store.fileDoc();
+    if (window.zoiDesktop){
+      try { const r = await zoiDesktop.saveAs(name, text); if (r) toast(t('set.exported',{file:r.display}),'success','download'); }
+      catch(e){ toast(t('set.exportFailed'),'error'); }
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([text], {type:'application/json'}));
+    const a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 1000);
+    toast(t('set.downloaded'),'success','download');
+  },
+
+  // Import: native Open dialog in the Mac app, file picker on the web
+  async importData(e){
+    const vs = Views.settings;
+    if (e && e.target && e.target.files){
+      const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+      return vs.confirmImport(await file.text(), file.name);
+    }
+    if (window.zoiDesktop){
+      const r = await zoiDesktop.openFile(); if (!r) return;
+      return vs.confirmImport(r.text, r.display);
+    }
+    const input = document.getElementById('importFile');
+    if (input) input.click(); else { App.go('settings'); setTimeout(()=>{ const i=document.getElementById('importFile'); i&&i.click(); }, 50); }
+  },
+
+  confirmImport(text, label){
+    let parsed;
+    try { parsed = Store.parseFileDoc(text); }
+    catch(err){ toast(t('set.importBad'),'error'); return; }
+    const d = parsed.data;
+    const count = (k)=> Array.isArray(d[k]) ? d[k].length : 0;
+    openModal(`<div class="modal"><div class="modal-head"><h3>${t('set.importQ')}</h3><button class="x-btn" data-close>${Icon.svg('x',{size:16})}</button></div>
+      <div class="modal-body"><p style="margin:0 0 10px;color:var(--muted)">${t('set.importBody',{file:escapeHtml(label)})}</p>
+        <p style="margin:0;color:var(--text);font-size:13px">${t('set.importCounts',{h:count('habits'),k:count('tasks'),t:count('thoughts'),n:count('notes')})}</p></div>
+      <div class="modal-foot"><button class="btn ghost" data-close>${t('common.cancel')}</button><button class="btn primary" id="confImport">${t('set.importGo')}</button></div></div>`);
+    document.getElementById('confImport').addEventListener('click',()=>{
+      Store.data = Store._normalize(structuredClone(d));     // forward-migrates older backups
+      Store.save();
+      setLang(Store.data.settings.lang||'en'); App.applyTheme(); App.applyLang();
+      closeModal(); App.go(App.view || 'settings');
+      toast(t('set.imported'),'success','upload');
+    });
   },
 
   resetData(){
@@ -282,9 +361,9 @@ Views.settings = {
       mk('Drink water','droplet','#60a5fa','build','count',{type:'daily'},{t:8,u:'glasses',cat:'Health',tags:['hydration']}),
       mk('Morning routine','sunrise','#fb923c','build','check',{type:'custom',days:[1,2,3,4,5]},{cat:'Health',rem:'07:00',subs:['Make the bed','5-min stretch','Cold shower','Plan the day']}),
       mk('Read 20 pages','book','#fbbf24','build','count',{type:'daily'},{t:20,u:'pages',cat:'Growth',tags:['learning']}),
-      mk('Meditate','brain','#a78bfa','build','check',{type:'daily'},{cat:'Mind',rem:'21:00',tags:['calm']}),
+      mk('Meditate','brain','#8fd4ff','build','check',{type:'daily'},{cat:'Mind',rem:'21:00',tags:['calm']}),
       mk('No junk food','ban','#f87171','quit','check',{type:'daily'},{cat:'Health'}),
-      mk('Deep work','laptop','#7c5cff','build','count',{type:'weekly',timesPerWeek:5},{t:2,u:'hours',cat:'Work',tags:['focus']})
+      mk('Deep work','laptop','#4d7cff','build','count',{type:'weekly',timesPerWeek:5},{t:2,u:'hours',cat:'Work',tags:['focus']})
     ];
     Store.data.habits = habits;
     Store.data.logs = {};

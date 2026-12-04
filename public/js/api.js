@@ -17,7 +17,11 @@ const Api = {
     });
     let data = null;
     try { data = await res.json(); } catch(e){ /* no body */ }
-    if (!res.ok) throw new Error((data && data.error) || `Request failed (${res.status})`);
+    if (!res.ok){
+      const err = new Error((data && data.error) || `Request failed (${res.status})`);
+      err.status = res.status; err.data = data;     // sync needs 409 bodies + 401s
+      throw err;
+    }
     return data;
   },
 
@@ -59,6 +63,7 @@ const Api = {
 
   // per-account data document
   getData(){ return this._req('GET', '/data'); },
-  putData(data){ return this._req('PUT', '/data', { data }); }
+  // versioned write: baseUpdatedAt is the server version this copy was built on
+  putData(data, baseUpdatedAt){ return this._req('PUT', '/data', { data, baseUpdatedAt }); }
 };
 window.Api = Api;

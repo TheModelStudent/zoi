@@ -4,10 +4,14 @@
    • Serves the static SPA from /public
    • Exposes the JSON API under /api (accounts, sessions, sync)
    Run:  npm run dev   (or)   node server.js
-   Env:  PORT, NODE_ENV, DATABASE_PATH, GOOGLE_CLIENT_ID, BACKUP_*
+   Embed: require('./server').start({ port, host })  ← the Mac app does this
+   Env:  PORT, HOST, NODE_ENV, DATABASE_PATH, TURSO_*, GOOGLE_CLIENT_ID,
+         SMTP_URL, MAIL_FROM, BACKUP_*
    =========================================================== */
-require('dotenv').config();   // load .env for local dev (no-op if absent)
 const path = require('path');
+// load .env for local dev (no-op if absent). The desktop app points
+// ZOI_ENV_FILE at ~/Library/Application Support/Zoi/zoi.env instead.
+require('dotenv').config({ path: process.env.ZOI_ENV_FILE || path.join(__dirname, '.env'), quiet: true });
 const express = require('express');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
@@ -33,8 +37,8 @@ app.use(helmet({
     directives: {
       'default-src': ["'self'"],
       'script-src': ["'self'", 'https://accounts.google.com', 'https://appleid.cdn-apple.com'],
-      'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-      'font-src': ["'self'", 'https://fonts.gstatic.com', 'data:'],
+      'style-src': ["'self'", "'unsafe-inline'", 'https://accounts.google.com/gsi/style'],
+      'font-src': ["'self'", 'data:'],            // fonts are self-hosted in /public/fonts
       'img-src': ["'self'", 'data:'],
       'connect-src': ["'self'", 'https://oauth2.googleapis.com', 'https://accounts.google.com', 'https://appleid.apple.com'],
       'frame-src': ['https://accounts.google.com', 'https://appleid.apple.com'],
@@ -117,28 +121,36 @@ app.use((err, req, res, _next) => {
   res.status(status).json({ error: status >= 500 ? 'Something went wrong on our end' : err.message });
 });
 
-// initialize the database (create schema / run migrations) before serving
-init().then(() => {
-  const server = app.listen(PORT, () => {
-    log.info('server.start', { port: PORT, env: process.env.NODE_ENV || 'development', db: DB_PATH });
-    console.log(`\n  🌱  Zoi is running!\n`);
-    console.log(`      ➜  Local:   http://localhost:${PORT}`);
-    console.log(`      ➜  API:     http://localhost:${PORT}/api/health`);
-    console.log(`      ➜  Database: ${DB_PATH}\n`);
-    backup.start();
-  });
+/* ---------------- boot ----------------
+   start() initializes the database, begins listening and resolves with the
+   bound port. It never calls process.exit — the CLI wrapper below does, the
+   desktop app shows a dialog instead. */
+function start({ port = PORT, host = process.env.HOST } = {}){
+  return init().then(() => new Promise((resolve, reject) => {
+    const server = app.listen(port, host, () => {
+      const bound = server.address().port;
+      log.info('server.start', { port: bound, host: host || '*', env: process.env.NODE_ENV || 'development', db: DB_PATH });
+      backup.start();
+      resolve({ server, port: bound });
+    });
+    server.on('error', reject);
+  }));
+}
 
-  server.on('error', (err) => {
-    if (err.code === 'EADDRINUSE') {
-      console.error(`\n  ⚠  Port ${PORT} is already in use. Try: PORT=${PORT + 1} npm run dev\n`);
-    } else { log.error('server.error', { error: err.message }); }
+if (require.main === module) {
+  start().then(({ port }) => {
+    console.log(`\n  🌱  Zoi is running!\n`);
+    console.log(`      ➜  Local:   http://localhost:${port}`);
+    console.log(`      ➜  API:     http://localhost:${port}/api/health`);
+    console.log(`      ➜  Database: ${DB_PATH}\n`);
+  }).catch((err) => {
+    if (err.code === 'EADDRINUSE') console.error(`\n  ⚠  Port ${PORT} is already in use. Try: PORT=${PORT + 1} npm run dev\n`);
+    else { log.error('server.boot.failed', { error: err.message }); console.error('\n  ⚠  Could not start Zoi:', err.message, '\n'); }
     process.exit(1);
   });
-}).catch((err) => {
-  log.error('db.init.failed', { error: err.message });
-  console.error('\n  ⚠  Could not initialize the database:', err.message, '\n');
-  process.exit(1);
-});
+}
+
+module.exports = { app, start };
 
 // don't crash the process on an unexpected error — log it
 process.on('unhandledRejection', (reason) => log.error('unhandledRejection', { reason: String(reason) }));

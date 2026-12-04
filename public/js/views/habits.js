@@ -1,7 +1,7 @@
 /* ===========================================================
    Zoi — Habits view
    =========================================================== */
-const HABIT_COLORS = ['#7c5cff','#4ad6c8','#34d399','#fbbf24','#f87171','#60a5fa','#f472b6','#a78bfa','#fb923c','#2dd4bf'];
+const HABIT_COLORS = ['#8fd4ff','#4d7cff','#ff4655','#57d9a3','#ffb45c','#6ee2f2','#ff7849','#c9d4e0','#3f8fd6','#2eb87e'];
 
 const Habits = {
   filterCat: 'all',

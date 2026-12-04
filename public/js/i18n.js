@@ -38,7 +38,41 @@ const I18N = {
 
     'notes.title':'Notes','notes.sub':'{n} note(s) · type “/” for blocks',
 
-    'nav.tasks':'Tasks','nav.selfcare':'Self-care','dash.todayTasks':'Today’s tasks',
+    'nav.tasks':'Tasks','nav.selfcare':'Self-care','nav.focus':'Focus','dash.todayTasks':'Today’s tasks',
+
+    /* v5.0 — the opening, palette, focus */
+    'intro.tagline':'Step into your world','intro.skip':'Skip',
+    'intro.enter':'Tap to enter','intro.pre':'A world above the clouds',
+    'game.rankShort':'AR','game.rankLong':'Adventure Rank','game.levelUp':'Rank Up!','game.tapToClose':'Tap anywhere to continue',
+    'game.achievements':'Achievements','game.achUnlocked':'Achievement unlocked',
+    'quest.title':'Daily commissions','quest.habits':'Complete {n} habit(s)','quest.water':'Reach your water goal','quest.tasks':'Finish 2 tasks','quest.focus':'Complete a focus session',
+    'pal.placeholder':'Search or run a command…','pal.nav':'Go to','pal.actions':'Actions','pal.noResults':'No matches found',
+    'pal.newHabit':'New habit','pal.newTask':'New task','pal.newNote':'New note','pal.parkThought':'Park a thought',
+    'pal.startFocus':'Start a focus session','pal.toggleTheme':'Toggle light / dark theme','pal.replayIntro':'Replay opening cinematic',
+    'focus.title':'Focus','focus.sub':'Deep work sessions with a built-in break rhythm.',
+    'focus.focusing':'Focusing','focus.break':'Break','focus.start':'Start','focus.pause':'Pause','focus.resume':'Resume','focus.reset':'Reset',
+    'focus.stats':'Your sessions','focus.today':'sessions today','focus.minToday':'minutes today','focus.allSessions':'total sessions','focus.hoursTotal':'hours overall',
+    'focus.ritual':'The ritual','focus.ritualBody':'Pick a single task, silence the noise, and let the ring run down. Small, repeated sessions of deep focus compound into mastery.',
+    'focus.perSession':'per session','focus.doneTitle':'Focus complete','focus.doneBody':'{n} focused minutes — take your break.',
+    'focus.breakOverTitle':'Break over','focus.breakOverBody':'Ready for the next round?',
+    'set.sound':'Sound effects','set.soundSub':'Chimes on completions & rank-ups','set.intro':'Opening cinematic','set.introSub':'Plays once per session on launch','set.replayIntro':'Replay cinematic',
+    'set.themeAuto':'Auto',
+    'set.dataCounts':'{h} habits · {l} logs · {t} thoughts · {n} notes.',
+    'set.whereMac':'Saved on this Mac, in a file you can see, back up or move.',
+    'set.whereCloud':'Synced to your account and mirrored on this device.',
+    'set.whereBrowser':'Stored in this browser. Export a backup now and then.',
+    'set.savedOnMac':'Your data file','set.showFinder':'Show in Finder','set.changeFolder':'Change folder…',
+    'set.lastSaved':'Last saved {time}','set.folderMoved':'Zoi now saves to {dir}',
+    'set.exportFile':'Export to file…','set.importFile':'Import from file…',
+    'set.exported':'Exported to {file}','set.exportFailed':'Export failed','set.downloaded':'Backup downloaded',
+    'set.importBad':'That file isn’t a Zoi backup','set.importQ':'Replace your data?',
+    'set.importBody':'Everything in Zoi will be replaced with the contents of {file}. Export first if you want to keep what’s here now.',
+    'set.importGo':'Replace & import','set.importCounts':'This file has {h} habits, {k} tasks, {t} thoughts and {n} notes.','set.imported':'Data imported',
+    'auth.noteMac':'🔒 Everything stays on this Mac, saved to Documents/Zoi.',
+    'set.sky':'Skyworld','set.skySub':'The living sky follows your clock — sunrise mornings, rainy afternoons, sunsets, the odd snowfall and moonlit nights. Or pin the scene you love.',
+    'nav.thoughtsShort':'Thoughts',
+    'sky.auto':'My clock','sky.dawn':'Sunrise','sky.day':'Clear day','sky.rain':'Rainfall','sky.dusk':'Sunset','sky.snow':'Snowfall','sky.night':'Night',
+    'pal.sky':'Skyworld',
     'tasks.title':'Tasks','tasks.sub':'Capture it, prioritize it, then schedule it.',
     'tasks.list':'List','tasks.calendar':'Calendar','tasks.add':'Add a task…','tasks.addBtn':'Add','tasks.added':'Task added',
     'tasks.important':'Important','tasks.urgent':'Urgent','tasks.byPriority':'Priority first',
@@ -79,10 +113,16 @@ const I18N = {
     'set.data':'Your data','set.dataSub':'{h} habits · {l} logs · {t} thoughts · {n} notes. Stored locally in your browser.',
     'set.export':'Export backup','set.import':'Import','set.clear':'Clear all data',
     'set.demo':'Demo','set.demoSub':'Want to see Zoi with example data?','set.loadSample':'Load sample data',
-    'set.about':'About','set.aboutBody':'Zoi — a productivity-mixed habit tracker. Habits with streaks & charts · Thought Parking · Notion-style Notes · Nutrition. 100% local · no account · no tracking.'
+    'set.about':'About','set.aboutBody':'Zoi — habits with streaks & charts, tasks, focus sessions, self-care, Thought Parking and notes. Use it as a guest or with an account; your data stays on your own server or Mac. No ads, no tracking.'
   },
 
   de: {
+    'intro.pre':'Eine Welt über den Wolken',
+    'set.themeAuto':'Auto',
+    'set.sky':'Himmelswelt','set.skySub':'Der lebendige Himmel folgt deiner Uhr — Sonnenaufgang am Morgen, Regen am Nachmittag, Sonnenuntergänge, gelegentlich Schneefall und Mondnächte. Oder wähle deine Lieblingsszene.',
+    'nav.thoughtsShort':'Gedanken',
+    'sky.auto':'Meine Uhr','sky.dawn':'Sonnenaufgang','sky.day':'Klarer Tag','sky.rain':'Regen','sky.dusk':'Sonnenuntergang','sky.snow':'Schneefall','sky.night':'Nacht',
+    'pal.sky':'Himmelswelt',
     'brand.tagline':'bleib dran',
     'nav.dashboard':'Übersicht','nav.habits':'Gewohnheiten','nav.thoughts':'Gedanken-Parkplatz','nav.notes':'Notizen','nav.nutrition':'Ernährung','nav.settings':'Einstellungen',
     'search.placeholder':'Gewohnheiten, Gedanken, Notizen…',
@@ -141,10 +181,16 @@ const I18N = {
     'set.data':'Deine Daten','set.dataSub':'{h} Gewohnheiten · {l} Einträge · {t} Gedanken · {n} Notizen. Lokal im Browser gespeichert.',
     'set.export':'Backup exportieren','set.import':'Importieren','set.clear':'Alle Daten löschen',
     'set.demo':'Demo','set.demoSub':'Zoi mit Beispieldaten ansehen?','set.loadSample':'Beispieldaten laden',
-    'set.about':'Über','set.aboutBody':'Zoi — ein produktiver Gewohnheits-Tracker. Gewohnheiten mit Serien & Diagrammen · Gedanken-Parkplatz · Notizen · Ernährung. 100% lokal · kein Konto · kein Tracking.'
+    'set.about':'Über','set.aboutBody':'Zoi — Gewohnheiten mit Serien & Diagrammen, Aufgaben, Fokus, Selbstfürsorge, Gedanken-Parkplatz und Notizen. Als Gast oder mit Konto; deine Daten bleiben auf deinem Server oder Mac. Keine Werbung, kein Tracking.'
   },
 
   hi: {
+    'intro.pre':'बादलों के ऊपर एक दुनिया',
+    'set.themeAuto':'ऑटो',
+    'set.sky':'आकाशलोक','set.skySub':'जीवित आकाश आपकी घड़ी के साथ चलता है — सुबह सूर्योदय, दोपहर की बारिश, सूर्यास्त, कभी-कभी बर्फ़ और चाँदनी रातें। या अपनी पसंदीदा झलक चुनें।',
+    'nav.thoughtsShort':'विचार',
+    'sky.auto':'मेरी घड़ी','sky.dawn':'सूर्योदय','sky.day':'साफ़ दिन','sky.rain':'बारिश','sky.dusk':'सूर्यास्त','sky.snow':'बर्फ़बारी','sky.night':'रात',
+    'pal.sky':'आकाशलोक',
     'brand.tagline':'लगातार बने रहें',
     'nav.dashboard':'डैशबोर्ड','nav.habits':'आदतें','nav.thoughts':'विचार पार्किंग','nav.notes':'नोट्स','nav.nutrition':'पोषण','nav.settings':'सेटिंग्स',
     'search.placeholder':'आदतें, विचार, नोट्स खोजें…',
@@ -203,7 +249,7 @@ const I18N = {
     'set.data':'आपका डेटा','set.dataSub':'{h} आदतें · {l} लॉग · {t} विचार · {n} नोट्स। आपके ब्राउज़र में स्थानीय रूप से संग्रहीत।',
     'set.export':'बैकअप निर्यात','set.import':'आयात','set.clear':'सभी डेटा हटाएं',
     'set.demo':'डेमो','set.demoSub':'उदाहरण डेटा के साथ Zoi देखना चाहते हैं?','set.loadSample':'नमूना डेटा लोड करें',
-    'set.about':'परिचय','set.aboutBody':'Zoi — एक उत्पादकता-मिश्रित आदत ट्रैकर। श्रृंखला और चार्ट के साथ आदतें · विचार पार्किंग · नोट्स · पोषण। 100% स्थानीय · कोई खाता नहीं · कोई ट्रैकिंग नहीं।'
+    'set.about':'परिचय','set.aboutBody':'Zoi — श्रृंखला और चार्ट के साथ आदतें, कार्य, फ़ोकस, सेल्फ़-केयर, विचार पार्किंग और नोट्स। अतिथि के रूप में या खाते के साथ; आपका डेटा आपके सर्वर या Mac पर रहता है। कोई विज्ञापन नहीं, कोई ट्रैकिंग नहीं।'
   }
 };
 

@@ -15,3 +15,7 @@ data/
 # logs & os
 *.log
 .DS_Store
+
+# desktop build output (installers go to GitHub Releases, not the repo)
+dist/
+desktop/build/icon.iconset/

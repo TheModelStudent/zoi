@@ -37,7 +37,7 @@ Views.dashboard = {
 
     const catMap = {};
     habits.forEach(h=>{ const c=h.category||'—'; catMap[c]=(catMap[c]||0)+1; });
-    const palette = ['#7c5cff','#4ad6c8','#34d399','#fbbf24','#f87171','#60a5fa','#f472b6','#fb923c'];
+    const palette = ['#8fd4ff','#4d7cff','#ff4655','#57d9a3','#ffb45c','#c9d4e0','#6ee2f2','#ff7849'];
     const segments = Object.entries(catMap).map(([label,value],i)=>({label,value,color:palette[i%palette.length]}));
 
     // nutrition snapshot
@@ -49,95 +49,118 @@ Views.dashboard = {
     const greet = hour<12?t('dash.greet.morning'):hour<18?t('dash.greet.afternoon'):t('dash.greet.evening');
     const remaining = scheduledToday.length-doneToday;
 
+    const mq = `${t('brand.tagline')} — ${t('intro.pre')} — ZOI — ${t('intro.tagline')} — 習慣 · 集中 · 思考 `;
     host.innerHTML = `
-      <div class="section-head">
-        <div>
-          <h2>${greet}, ${escapeHtml(settings.name||'there')}</h2>
-          <div class="sub">${D.niceDate(new Date())} · ${remaining>0?t('dash.left',{n:remaining}):t('dash.caughtUp')}</div>
+      <div class="hero">
+        <div class="hero-kicker">${D.niceDate(new Date())} · ${remaining>0?t('dash.left',{n:remaining}):t('dash.caughtUp')}</div>
+        <h1 class="hero-greet">${greet},<em>${escapeHtml(settings.name||'there')}.</em></h1>
+        <div class="hero-actions">
+          <button class="btn primary" id="dashAdd">${Icon.svg('plus',{size:16})} ${t('common.newHabit')}</button>
+          <button class="btn ghost" id="goTasksHero">${Icon.svg('checkSquare',{size:15})} ${t('nav.tasks')}</button>
         </div>
-        <button class="btn primary" id="dashAdd">${Icon.svg('plus',{size:16})} ${t('common.newHabit')}</button>
       </div>
 
-      <div class="dash-grid">
-        <div class="card span-3 stat"><span class="lbl">${t('kpi.doneToday')}</span><span class="num">${doneToday}/${scheduledToday.length}</span><span class="delta ${todayPct>=.7?'up':'down'}">${Math.round(todayPct*100)}% ${t('kpi.complete')}</span></div>
-        <div class="card span-3 stat"><span class="lbl">${Icon.svg('flame',{size:14,style:'color:#fb923c'})} ${t('kpi.bestStreak')}</span><span class="num"><span class="count" data-to="${bestStreak}">0</span></span><span class="delta">${streaks[0]&&streaks[0].s?escapeHtml(streaks[0].h.name):t('kpi.startOne')}</span></div>
-        <div class="card span-3 stat"><span class="lbl">${t('kpi.avg30')}</span><span class="num"><span class="count" data-to="${Math.round(avgRate*100)}" data-suffix="%">0%</span></span><span class="delta ${avgRate>=.6?'up':'down'}">${t('kpi.consistency')}</span></div>
-        <div class="card span-3 stat"><span class="lbl">${t('kpi.total')}</span><span class="num"><span class="count" data-to="${totalDone}">0</span></span><span class="delta">${t('kpi.allTime')}</span></div>
+      <div class="marquee" aria-hidden="true"><div class="mq-track">
+        ${`<span>${mq.trim()}</span>`.repeat(6)}
+      </div></div>
 
-        <div class="card span-12">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
-            <h4 class="card-title" style="margin:0">${Icon.svg('checkSquare',{size:14})} ${t('dash.todayTasks')}</h4>
-            <button class="btn sm" id="goTasks">${Icon.svg('plus',{size:14})} ${t('nav.tasks')}</button>
-          </div>
-          <div id="dashTasks" class="dash-tasks"></div>
-        </div>
+      <div class="stat-strip">
+        <div class="stat-cell"><span class="sc-lbl">${t('kpi.doneToday')}</span>
+          <span class="sc-num">${doneToday}<small>/ ${scheduledToday.length}</small></span>
+          <span class="sc-sub ${todayPct>=.7?'up':'down'}">${Math.round(todayPct*100)}% ${t('kpi.complete')}</span></div>
+        <div class="stat-cell"><span class="sc-lbl">${Icon.svg('flame',{size:12,style:'color:#fb923c'})} ${t('kpi.bestStreak')}</span>
+          <span class="sc-num"><span class="count" data-to="${bestStreak}">0</span></span>
+          <span class="sc-sub">${streaks[0]&&streaks[0].s?escapeHtml(streaks[0].h.name):t('kpi.startOne')}</span></div>
+        <div class="stat-cell"><span class="sc-lbl">${t('kpi.avg30')}</span>
+          <span class="sc-num"><span class="count" data-to="${Math.round(avgRate*100)}" data-suffix="%">0%</span></span>
+          <span class="sc-sub ${avgRate>=.6?'up':'down'}">${t('kpi.consistency')}</span></div>
+        <div class="stat-cell"><span class="sc-lbl">${t('kpi.total')}</span>
+          <span class="sc-num"><span class="count" data-to="${totalDone}">0</span></span>
+          <span class="sc-sub">${t('kpi.allTime')}</span></div>
+      </div>
 
-        <div class="card span-5">
-          <h4 class="card-title">${t('card.today')}</h4>
-          <div class="ring-wrap" style="margin-bottom:18px">
-            ${Charts.ring(todayPct,{size:120,label:t('common.today')})}
-            <div class="meta">
-              <span class="big">${doneToday} / ${scheduledToday.length}</span>
-              <span class="small">${t('card.habitsCompleted')}</span>
-              <span class="small" style="margin-top:6px">${todayPct===1?t('common.perfectDay'):t('common.keepGoing')}</span>
+      <section class="ed-sec">
+        <header class="es-head"><i>01</i><h3>${t('card.today')}</h3><span class="es-rule"></span>
+          <button class="btn sm" id="goTasks">${Icon.svg('plus',{size:14})} ${t('nav.tasks')}</button></header>
+        <div class="ed-cols c-5-7">
+          <div class="card">
+            <div class="ring-wrap" style="margin-bottom:18px">
+              ${Charts.ring(todayPct,{size:120,label:t('common.today')})}
+              <div class="meta">
+                <span class="big">${doneToday} / ${scheduledToday.length}</span>
+                <span class="small">${t('card.habitsCompleted')}</span>
+                <span class="small" style="margin-top:6px">${todayPct===1?t('common.perfectDay'):t('common.keepGoing')}</span>
+              </div>
             </div>
+            <div class="today-list" id="todayList"></div>
           </div>
-          <div class="today-list" id="todayList"></div>
+          <div class="card">
+            <h4 class="card-title">${Icon.svg('checkSquare',{size:14})} ${t('dash.todayTasks')}</h4>
+            <div id="dashTasks" class="dash-tasks"></div>
+          </div>
         </div>
+      </section>
 
-        <div class="card span-7">
-          <h4 class="card-title">${t('card.last7')}</h4>
-          ${Charts.bars(weekBars,{height:210,max:100,fmt:v=>v+'%'})}
+      <section class="ed-sec">
+        <header class="es-head"><i>02</i><h3>${t('card.trend30')}</h3><span class="es-rule"></span></header>
+        <div class="ed-cols c-8-4">
+          <div class="card">${Charts.line(lineData,{height:230,max:1})}</div>
+          <div class="card">
+            <h4 class="card-title">${t('card.last7')}</h4>
+            ${Charts.bars(weekBars,{height:190,max:100,fmt:v=>v+'%'})}
+          </div>
         </div>
+      </section>
 
-        <div class="card span-6">
-          <h4 class="card-title">${Icon.svg('droplet',{size:14})} ${t('card.hydration')}</h4>
-          <div class="mini-track">
-            ${Charts.ring(waterPct,{size:96})}
-            <div class="mt-meta">
-              <div class="mt-row"><span>${t('water.intake')}</span><b>${waterMl} / ${waterGoal} ml</b></div>
-              <div class="mini-bar"><i style="width:${Math.round(waterPct*100)}%"></i></div>
-              <div class="quick-water">
-                <button class="btn sm" data-water="${settings.glassSize||250}">${Icon.svg('plus',{size:14})} ${t('water.glass')}</button>
-                <button class="btn sm ghost" data-water="500">${Icon.svg('plus',{size:14})} ${t('water.bottle')}</button>
+      <section class="ed-sec">
+        <header class="es-head"><i>03</i><h3>${t('card.hydration')} · ${t('card.macros')}</h3><span class="es-rule"></span></header>
+        <div class="ed-cols c-6-6">
+          <div class="card">
+            <h4 class="card-title">${Icon.svg('droplet',{size:14})} ${t('card.hydration')}</h4>
+            <div class="mini-track">
+              ${Charts.ring(waterPct,{size:96})}
+              <div class="mt-meta">
+                <div class="mt-row"><span>${t('water.intake')}</span><b>${waterMl} / ${waterGoal} ml</b></div>
+                <div class="mini-bar"><i style="width:${Math.round(waterPct*100)}%"></i></div>
+                <div class="quick-water">
+                  <button class="btn sm" data-water="${settings.glassSize||250}">${Icon.svg('plus',{size:14})} ${t('water.glass')}</button>
+                  <button class="btn sm ghost" data-water="500">${Icon.svg('plus',{size:14})} ${t('water.bottle')}</button>
+                </div>
               </div>
             </div>
           </div>
+          <div class="card">
+            <h4 class="card-title">${Icon.svg('apple',{size:14})} ${t('card.macros')}</h4>
+            <div class="mt-row"><span>${Icon.svg('flame',{size:13,style:'color:#fb923c'})} ${t('food.calories')}</span><b>${Math.round(macros.kcal)} / ${calGoal} ${t('food.kcal')}</b></div>
+            <div class="mini-bar cal"><i style="width:${Math.min(100,Math.round(macros.kcal/calGoal*100))}%"></i></div>
+            <div class="mt-row"><span>${Icon.svg('dumbbell',{size:13})} ${t('food.protein')}</span><b>${Math.round(macros.p)} / ${pGoal} g</b></div>
+            <div class="mini-bar prot"><i style="width:${Math.min(100,Math.round(macros.p/pGoal*100))}%"></i></div>
+            <button class="btn sm" id="goFood" style="margin-top:14px">${Icon.svg('plus',{size:14})} ${t('nut.food')}</button>
+          </div>
         </div>
+      </section>
 
-        <div class="card span-6">
-          <h4 class="card-title">${Icon.svg('apple',{size:14})} ${t('card.macros')}</h4>
-          <div class="mt-row"><span>${Icon.svg('flame',{size:13,style:'color:#fb923c'})} ${t('food.calories')}</span><b>${Math.round(macros.kcal)} / ${calGoal} ${t('food.kcal')}</b></div>
-          <div class="mini-bar cal"><i style="width:${Math.min(100,Math.round(macros.kcal/calGoal*100))}%"></i></div>
-          <div class="mt-row"><span>${Icon.svg('dumbbell',{size:13})} ${t('food.protein')}</span><b>${Math.round(macros.p)} / ${pGoal} g</b></div>
-          <div class="mini-bar prot"><i style="width:${Math.min(100,Math.round(macros.p/pGoal*100))}%"></i></div>
-          <button class="btn sm" id="goFood" style="margin-top:14px">${Icon.svg('plus',{size:14})} ${t('nut.food')}</button>
+      <section class="ed-sec">
+        <header class="es-head"><i>04</i><h3>${t('card.heatmap')}</h3><span class="es-rule"></span></header>
+        <div class="ed-cols c-8-4">
+          <div class="card">
+            <div id="globalHeat"></div>
+            <div class="heat-legend">Less
+              <span class="sq" style="background:var(--surface-3)"></span>
+              <span class="sq" style="background:rgba(143,212,255,.4)"></span>
+              <span class="sq" style="background:rgba(143,212,255,.65)"></span>
+              <span class="sq" style="background:rgba(143,212,255,.95)"></span>
+            More</div>
+          </div>
+          <div class="card">
+            <h4 class="card-title">${t('card.category')}</h4>
+            ${segments.length?`<div style="display:flex;align-items:center;gap:18px">
+              ${Charts.doughnut(segments,{size:140})}
+              <div class="legend">${segments.map(s=>`<div class="li"><span class="dot" style="background:${s.color}"></span>${escapeHtml(s.label)}<span class="val">${s.value}</span></div>`).join('')}</div>
+            </div>`:'<div class="empty" style="padding:30px">—</div>'}
+          </div>
         </div>
-
-        <div class="card span-8">
-          <h4 class="card-title">${t('card.trend30')}</h4>
-          ${Charts.line(lineData,{height:220,max:1})}
-        </div>
-
-        <div class="card span-4">
-          <h4 class="card-title">${t('card.category')}</h4>
-          ${segments.length?`<div style="display:flex;align-items:center;gap:18px">
-            ${Charts.doughnut(segments,{size:140})}
-            <div class="legend">${segments.map(s=>`<div class="li"><span class="dot" style="background:${s.color}"></span>${escapeHtml(s.label)}<span class="val">${s.value}</span></div>`).join('')}</div>
-          </div>`:'<div class="empty" style="padding:30px">—</div>'}
-        </div>
-
-        <div class="card span-12">
-          <h4 class="card-title">${t('card.heatmap')}</h4>
-          <div id="globalHeat"></div>
-          <div class="heat-legend">Less
-            <span class="sq" style="background:var(--surface-3)"></span>
-            <span class="sq" style="background:rgba(124,92,255,.45)"></span>
-            <span class="sq" style="background:rgba(124,92,255,.7)"></span>
-            <span class="sq" style="background:rgba(124,92,255,1)"></span>
-          More</div>
-        </div>
-      </div>`;
+      </section>`;
 
     const tl = host.querySelector('#todayList');
     if (!scheduledToday.length){
@@ -172,6 +195,7 @@ Views.dashboard = {
     }));
 
     host.querySelector('#goTasks').addEventListener('click',()=>App.go('tasks'));
+    host.querySelector('#goTasksHero').addEventListener('click',()=>App.go('tasks'));
     host.querySelector('#dashAdd').addEventListener('click',()=>Habits.openEditor());
     host.querySelector('#goFood').addEventListener('click',()=>{ Views.selfcare.tab='food'; App.go('selfcare'); });
     host.querySelectorAll('[data-water]').forEach(b=>b.addEventListener('click',()=>{

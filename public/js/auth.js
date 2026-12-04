@@ -144,7 +144,7 @@ const Auth = {
     const signup = this.mode==='signup';
     root.innerHTML = `
       <div class="auth-card">
-        <div class="auth-brand"><div class="brand-mark">Z</div><div><div class="auth-title">Zoi</div><div class="auth-sub">habits · self-care · focus</div></div></div>
+        <div class="auth-brand"><div class="brand-mark"><svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><ellipse cx="32" cy="32" rx="27" ry="10.5" transform="rotate(-24 32 32)" stroke="#bcd6f7" stroke-width="1.2" opacity=".55"/><path d="M32 5 C33.9 20.8 37.7 26.4 59 32 C37.7 37.6 33.9 43.2 32 59 C30.1 43.2 26.3 37.6 5 32 C26.3 26.4 30.1 20.8 32 5 Z" fill="#eef6ff"/><circle cx="32" cy="32" r="3" fill="#ffffff"/><path d="M50.5 12 C51.1 15.6 52.2 16.7 55.8 17.3 C52.2 17.9 51.1 19 50.5 22.6 C49.9 19 48.8 17.9 45.2 17.3 C48.8 16.7 49.9 15.6 50.5 12 Z" fill="#dcecff" opacity=".95"/></svg></div><div><div class="auth-title">Zoi</div><div class="auth-sub">habits · self-care · focus</div></div></div>
         <div class="auth-tabs">
           <button data-m="signin" class="${!signup?'sel':''}">Sign in</button>
           <button data-m="signup" class="${signup?'sel':''}">Create account</button>
@@ -165,7 +165,7 @@ const Auth = {
           return `<div class="auth-divider"><span>or</span></div><div class="gsi-wrap" id="gsiButton"></div>`;
         })()}
         <button class="auth-guest" id="auGuest">Continue as guest →</button>
-        <p class="auth-note">${Api.online?'🔒 Your account syncs securely across devices.':'Your data is stored locally in this browser.'}</p>
+        <p class="auth-note">${window.zoiDesktop?t('auth.noteMac'):Api.online?'🔒 Your account syncs securely across devices.':'Your data is stored locally in this browser.'}</p>
       </div>`;
 
     root.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',()=>{ this.mode=b.dataset.m; this.renderLogin(); }));
@@ -257,7 +257,7 @@ const Auth = {
     App.hideSplash && App.hideSplash();
     root.innerHTML = `
       <div class="auth-card">
-        <div class="auth-brand"><div class="brand-mark">Z</div><div><div class="auth-title">Set a new password</div><div class="auth-sub">choose something secure</div></div></div>
+        <div class="auth-brand"><div class="brand-mark"><svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><ellipse cx="32" cy="32" rx="27" ry="10.5" transform="rotate(-24 32 32)" stroke="#bcd6f7" stroke-width="1.2" opacity=".55"/><path d="M32 5 C33.9 20.8 37.7 26.4 59 32 C37.7 37.6 33.9 43.2 32 59 C30.1 43.2 26.3 37.6 5 32 C26.3 26.4 30.1 20.8 32 5 Z" fill="#eef6ff"/><circle cx="32" cy="32" r="3" fill="#ffffff"/><path d="M50.5 12 C51.1 15.6 52.2 16.7 55.8 17.3 C52.2 17.9 51.1 19 50.5 22.6 C49.9 19 48.8 17.9 45.2 17.3 C48.8 16.7 49.9 15.6 50.5 12 Z" fill="#dcecff" opacity=".95"/></svg></div><div><div class="auth-title">Set a new password</div><div class="auth-sub">choose something secure</div></div></div>
         <label class="field"><span>New password</span><div class="auth-inp">${Icon.svg('lock',{size:16})}<input class="input" id="rsPass" type="password" placeholder="At least 6 characters"/></div></label>
         <label class="field"><span>Confirm password</span><div class="auth-inp">${Icon.svg('lock',{size:16})}<input class="input" id="rsPass2" type="password" placeholder="Repeat password"/></div></label>
         <div class="auth-err" id="rsErr" role="alert"></div>

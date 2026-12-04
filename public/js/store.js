@@ -19,9 +19,13 @@ const DEFAULTS = {
   //   shared: icon, tags:[], subtasks:[{id,title,done}], priority via important/urgent
   tasks: [],
   taskLogs: {},    // recurring taskId -> { 'YYYY-MM-DD': true }
+  // adventure system: seenLevel (last celebrated), unlocked achievements,
+  // focus sessions per day -> {n: sessions, min: minutes}
+  game: { seenLevel: 0, unlocked: {}, focus: {} },
   settings: {
-    accent: '#7c5cff', accent2: '#4ad6c8', weekStart: 1, name: 'there', notif: false,
-    animations: true, ambient: true, lang: 'en', theme: 'dark',
+    accent: '#8fd4ff', accent2: '#4d7cff', weekStart: 1, name: 'there', notif: false,
+    animations: true, ambient: true, lang: 'en', theme: 'auto',
+    intro: true, sound: true, sky: 'auto',
     waterGoal: 2500, glassSize: 250, calorieGoal: 2200, proteinGoal: 100
   }
 };
@@ -50,42 +54,195 @@ const Store = {
   },
 
   load(){
+    let local = null, localAt = 0;
     try {
       const raw = localStorage.getItem(this.KEY);
-      this.data = raw ? JSON.parse(raw) : structuredClone(DEFAULTS);
-    } catch(e){ this.data = structuredClone(DEFAULTS); }
-    this.data = this._normalize(this.data);
+      local = raw ? JSON.parse(raw) : null;
+      localAt = Number(localStorage.getItem(this.KEY + '::savedAt')) || 0;
+    } catch(e){ local = null; }
+    // Mac app: the data file is the durable copy; use whichever is newer
+    const file = this._readFile();
+    const useFile = file && (!local || file.savedAt > localAt);
+    this.data = this._normalize(useFile ? file.data : (local || structuredClone(DEFAULTS)));
+    if (window.zoiDesktop && local && !file) this._writeFile(true);   // first run: create the file
     return this.data;
   },
   save(){
-    try { localStorage.setItem(this.KEY, JSON.stringify(this.data)); }
-    catch(e){ toast('Could not save (storage full?)', 'error'); }
+    this._persistLocal();
     if (this.cloud) this._schedulePush();
   },
 
-  // ---- cloud sync ----
-  // adopt a signed-in account's data from the server (local mirror only, no echo)
-  adoptCloud(user, serverData){
+  // ---- persistence on this device: browser storage + (Mac app) a data file ----
+  _persistLocal(){
+    try {
+      localStorage.setItem(this.KEY, JSON.stringify(this.data));
+      localStorage.setItem(this.KEY + '::savedAt', String(Date.now()));
+    } catch(e){ toast('Could not save (storage full?)', 'error'); }
+    if (window.zoiDesktop){ clearTimeout(this._fileTimer); this._fileTimer = setTimeout(() => this._writeFile(), 300); }
+  },
+  // the file format — also what Export writes and Import reads
+  fileDoc(){
+    return JSON.stringify({ app: 'zoi', format: 1, savedAt: Date.now(),
+      profile: this.KEY === this.BASE ? null : this.KEY.split('::')[1], data: this.data }, null, 2);
+  },
+  // accepts a Zoi data file / export, or a bare data object from older versions
+  parseFileDoc(text){
+    const o = JSON.parse(text);
+    const data = o && o.app === 'zoi' && o.data ? o.data : o;
+    if (!data || typeof data !== 'object' || Array.isArray(data) || !('habits' in data || 'tasks' in data || 'settings' in data))
+      throw new Error('This file is not a Zoi backup');
+    return { data, savedAt: Number(o && o.savedAt) || 0 };
+  },
+  _readFile(){
+    if (!window.zoiDesktop) return null;
+    try { const text = zoiDesktop.readData(this.KEY); return text ? this.parseFileDoc(text) : null; }
+    catch(e){ return null; }
+  },
+  _writeFile(sync){
+    if (!window.zoiDesktop) return;
+    clearTimeout(this._fileTimer); this._fileTimer = null;
+    const done = (r) => {
+      if (r && r.ok){ this._fileError = false; return; }
+      if (!this._fileError){ this._fileError = true; toast('Couldn’t write your data file — your data is still saved inside Zoi', 'warn'); }
+    };
+    try { if (sync) done(zoiDesktop.writeDataSync(this.KEY, this.fileDoc())); else zoiDesktop.writeData(this.KEY, this.fileDoc()).then(done, done); }
+    catch(e){ done(null); }
+  },
+
+  // ---- cloud sync ----------------------------------------------------
+  // Versioned, merge-on-conflict sync. Every write carries the server
+  // version this copy was built on (_serverAt); if another device wrote in
+  // between, the server answers 409 with its document, we three-way merge
+  // (Sync.merge3 against _base, the last agreed copy) and retry. Failed
+  // writes retry with backoff, and the local mirror + sync meta survive
+  // restarts, so edits made offline are merged in at the next sign-in.
+  _serverAt: null,     // server updatedAt this copy is based on (null = none yet)
+  _base: null,         // JSON of the last document agreed with the server
+  _pushing: null, _again: false,
+  _retryTimer: null, _retryDelay: 0, _lastPull: 0,
+
+  _metaKey(){ return this.KEY + '::sync'; },
+  _readMeta(){ try { return JSON.parse(localStorage.getItem(this._metaKey()) || 'null'); } catch(e){ return null; } },
+  _writeMeta(){ try { localStorage.setItem(this._metaKey(), JSON.stringify({ serverAt: this._serverAt, base: this._base })); } catch(e){} },
+  _mirror(){ this._persistLocal(); },
+
+  // signed in and the server answered: adopt its document, folding in any
+  // edits this device made offline that never reached the server
+  adoptCloud(user, serverData, updatedAt){
     this.setUser(user.email);
-    this.data = this._normalize(serverData ? structuredClone(serverData) : null);
+    const meta = this._readMeta();
+    let mirror = null;
+    try { mirror = JSON.parse(localStorage.getItem(this.KEY) || 'null'); } catch(e){}
+    let doc = serverData ? structuredClone(serverData) : null;
+    if (mirror && meta && meta.base && JSON.stringify(mirror) !== meta.base){
+      doc = Sync.merge3(JSON.parse(meta.base), mirror, serverData || undefined);
+    }
+    this.data = this._normalize(doc);
+    this._base = serverData ? JSON.stringify(serverData) : null;
+    this._serverAt = updatedAt == null ? null : updatedAt;
+    this._writeMeta(); this._mirror();
     this.cloud = true;
     this.syncState = 'synced';
-    try { localStorage.setItem(this.KEY, JSON.stringify(this.data)); } catch(e){}
+    if (JSON.stringify(this.data) !== this._base) this._schedulePush();
   },
-  goLocal(){ this.cloud = false; this.syncState = 'local'; clearTimeout(this._pushTimer); },
+
+  // signed in but the server couldn't be read: work from the local mirror and
+  // let the versioned push reconcile later (it can never overwrite newer data)
+  adoptOffline(user){
+    this.setUser(user.email);
+    this.load();
+    const meta = this._readMeta();
+    this._base = meta && meta.base ? meta.base : JSON.stringify(this._normalize(null));
+    this._serverAt = meta ? meta.serverAt : null;
+    this.cloud = true;
+    this.syncState = 'error';
+    this._scheduleRetry();
+  },
+
+  goLocal(){
+    this.cloud = false; this.syncState = 'local';
+    clearTimeout(this._pushTimer); clearTimeout(this._retryTimer);
+    this._serverAt = null; this._base = null; this._retryDelay = 0;
+  },
+
   _schedulePush(){
     this.syncState = 'saving';
     clearTimeout(this._pushTimer);
     this._pushTimer = setTimeout(() => this._push(), 800);
   },
-  async _push(){
-    if (!this.cloud || !window.Api || !Api.online) return;
-    try { await Api.putData(this.data); this.syncState = 'synced'; }
-    catch(e){ this.syncState = 'error'; }
-    if (window.App && App.updateSyncBadge) App.updateSyncBadge();
+
+  _scheduleRetry(){
+    clearTimeout(this._retryTimer);
+    this._retryDelay = Math.min(60000, this._retryDelay ? this._retryDelay * 2 : 2000);
+    this._retryTimer = setTimeout(() => this._push(), this._retryDelay);
   },
-  // flush pending changes immediately (e.g. before unload / on logout)
-  flushNow(){ if (this.cloud){ clearTimeout(this._pushTimer); return this._push(); } },
+
+  _badge(){ if (window.App && App.updateSyncBadge) App.updateSyncBadge(); },
+
+  _push(){
+    if (!this.cloud || !window.Api || !Api.online) return Promise.resolve();
+    if (this._pushing){ this._again = true; return this._pushing; }
+    clearTimeout(this._retryTimer);
+    const snapshot = JSON.stringify(this.data);
+    if (snapshot === this._base){ this.syncState = 'synced'; this._badge(); return Promise.resolve(); }
+    this._pushing = (async () => {
+      try {
+        const r = await Api.putData(JSON.parse(snapshot), this._serverAt);
+        this._serverAt = r.updatedAt; this._base = snapshot; this._retryDelay = 0;
+        this._writeMeta();
+        this.syncState = JSON.stringify(this.data) === snapshot ? 'synced' : 'saving';
+        if (this.syncState === 'saving') this._again = true;
+      } catch(e){
+        if (e.status === 409 && e.data){
+          this._absorb(e.data.data, e.data.updatedAt);   // merge their changes, then push ours
+          this._again = true;
+        } else if (e.status === 401){
+          this.syncState = 'error';                      // session ended — don't hammer the server
+          if (!this._warned401){ this._warned401 = true; toast('Your session ended — sign in again to keep syncing', 'warn'); }
+        } else {
+          this.syncState = 'error';
+          this._scheduleRetry();
+        }
+      } finally { this._pushing = null; }
+      this._badge();
+      if (this._again){ this._again = false; if (this.syncState !== 'error') return this._push(); }
+    })();
+    return this._pushing;
+  },
+
+  // fold a newer server document into ours
+  _absorb(serverDoc, serverAt){
+    const base = this._base ? JSON.parse(this._base) : undefined;
+    const before = JSON.stringify(this.data);
+    this.data = this._normalize(Sync.merge3(base, this.data, serverDoc || undefined));
+    this._base = serverDoc ? JSON.stringify(serverDoc) : null;
+    this._serverAt = serverAt == null ? null : serverAt;
+    this._writeMeta(); this._mirror();
+    if (JSON.stringify(this.data) !== before && window.App) App.refreshFromSync();
+  },
+
+  // pick up edits made on other devices (on focus / visibility / interval)
+  async pull(force){
+    if (!this.cloud || !window.Api || !Api.online || this._pushing) return;
+    const now = Date.now();
+    if (!force && now - this._lastPull < 5000) return;
+    this._lastPull = now;
+    try {
+      const r = await Api.getData();
+      if (r.updatedAt != null && r.updatedAt !== this._serverAt){
+        this._absorb(r.data, r.updatedAt);
+        if (JSON.stringify(this.data) !== this._base) this._schedulePush();
+      }
+      if (this.syncState === 'error' && JSON.stringify(this.data) === this._base){ this.syncState = 'synced'; this._badge(); }
+    } catch(e){ /* offline — the push retry loop will reconcile */ }
+  },
+
+  // flush pending changes immediately (e.g. before unload / quit / sign-out)
+  flushNow(){
+    if (this._fileTimer){ this._writeFile(true); this._fileTimer = null; }
+    if (this.cloud){ clearTimeout(this._pushTimer); return this._push(); }
+    return Promise.resolve();
+  },
 
   // ---- habits ----
   habits(includeArchived=false){
@@ -479,7 +636,7 @@ function confettiBurst(){
   cv.style.display='block';
   cv.width = innerWidth; cv.height = innerHeight;
   const ctx = cv.getContext('2d');
-  const colors = ['#7c5cff','#4ad6c8','#34d399','#fbbf24','#f87171','#60a5fa'];
+  const colors = ['#8fd4ff','#4d7cff','#ff4655','#eef2f7','#57d9a3','#ffb45c'];
   const parts = Array.from({length:120}, ()=>({
     x: innerWidth/2 + (Math.random()-.5)*200,
     y: innerHeight/3,
