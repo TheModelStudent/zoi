@@ -63,6 +63,8 @@ const I18N = {
     'set.whereBrowser':'Stored in this browser. Export a backup now and then.',
     'set.savedOnMac':'Your data file','set.showFinder':'Show in Finder','set.changeFolder':'Change folder…',
     'set.lastSaved':'Last saved {time}','set.folderMoved':'Zoi now saves to {dir}',
+    'set.folderHasData':'This folder already has your data','set.keepMine':'Replace with this Mac’s data','set.useTheirs':'Use the folder’s data',
+    'set.folderHasDataBody':'{dir} already holds a Zoi data file for this profile, last saved {time}, and it differs from what’s on this Mac. Which copy should Zoi keep? The other one is replaced.',
     'set.exportFile':'Export to file…','set.importFile':'Import from file…',
     'set.exported':'Exported to {file}','set.exportFailed':'Export failed','set.downloaded':'Backup downloaded',
     'set.importBad':'That file isn’t a Zoi backup','set.importQ':'Replace your data?',

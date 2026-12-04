@@ -75,6 +75,9 @@ function writeAtomic(file, text){
   fs.renameSync(tmp, file);
 }
 const tilde = (p) => p.startsWith(app.getPath('home')) ? '~' + p.slice(app.getPath('home').length) : p;
+// self-test only: stand in for the user's pick in native dialogs (never set in normal use)
+const TEST_DIR = process.env.ZOI_TEST_DIR ? path.resolve(process.env.ZOI_TEST_DIR) : null;
+const TEST_OPEN = process.env.ZOI_TEST_OPEN ? path.resolve(process.env.ZOI_TEST_OPEN) : null;
 
 ipcMain.on('zoi:read', (e, key) => {
   try { e.returnValue = fs.readFileSync(fileFor(key), 'utf8'); } catch { e.returnValue = null; }
@@ -97,14 +100,15 @@ ipcMain.handle('zoi:reveal', (_e, key) => {
   if (fs.existsSync(file)) shell.showItemInFolder(file); else shell.openPath(dataDir());
 });
 ipcMain.handle('zoi:choose-dir', async () => {
-  const r = await dialog.showOpenDialog(win, {
+  const r = TEST_DIR ? { canceled: false, filePaths: [TEST_DIR] } : await dialog.showOpenDialog(win, {
     title: 'Choose where Zoi keeps your data',
-    message: 'Pick a folder — iCloud Drive works too, for a copy on all your Macs.',
+    message: 'Pick a folder. A folder in iCloud Drive keeps a copy your other Macs pick up when Zoi starts.',
     defaultPath: dataDir(),
     properties: ['openDirectory', 'createDirectory']
   });
   if (r.canceled || !r.filePaths[0]) return null;
   const from = dataDir(), to = r.filePaths[0];
+  fs.mkdirSync(to, { recursive: true });
   if (path.resolve(from) !== path.resolve(to)) {
     try {
       for (const f of fs.readdirSync(from).filter((n) => /^Zoi Data.*\.json$/.test(n))) {
@@ -116,7 +120,7 @@ ipcMain.handle('zoi:choose-dir', async () => {
   return { dir: to, display: tilde(to) };
 });
 ipcMain.handle('zoi:save-as', async (_e, name, text) => {
-  const r = await dialog.showSaveDialog(win, {
+  const r = TEST_DIR ? { canceled: false, filePath: path.join(TEST_DIR, name) } : await dialog.showSaveDialog(win, {
     title: 'Export your Zoi data',
     defaultPath: path.join(app.getPath('documents'), name),
     filters: [{ name: 'Zoi backup', extensions: ['json'] }]
@@ -126,7 +130,7 @@ ipcMain.handle('zoi:save-as', async (_e, name, text) => {
   return { file: r.filePath, display: tilde(r.filePath) };
 });
 ipcMain.handle('zoi:open', async () => {
-  const r = await dialog.showOpenDialog(win, {
+  const r = TEST_OPEN ? { canceled: false, filePaths: [TEST_OPEN] } : await dialog.showOpenDialog(win, {
     title: 'Import Zoi data',
     defaultPath: dataDir(),
     filters: [{ name: 'Zoi backup', extensions: ['json'] }],

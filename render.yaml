@@ -10,7 +10,7 @@ services:
     name: zoi
     runtime: node
     plan: free
-    buildCommand: npm install
+    buildCommand: npm install --omit=dev   # skip Electron + the Mac build tools
     startCommand: npm start
     healthCheckPath: /healthz
     envVars:
@@ -25,4 +25,9 @@ services:
         sync: false
       # Real Google sign-in (public OAuth Web Client ID):
       - key: GOOGLE_CLIENT_ID
+        sync: false
+      # Optional: real password-reset / confirmation emails over SMTP
+      - key: SMTP_URL
+        sync: false
+      - key: MAIL_FROM
         sync: false

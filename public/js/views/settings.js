@@ -172,9 +172,24 @@ Views.settings = {
       host.querySelector('#dfReveal').addEventListener('click', ()=>zoiDesktop.reveal(Store.KEY));
       host.querySelector('#dfMove').addEventListener('click', async ()=>{
         const r = await zoiDesktop.chooseFolder(); if (!r) return;
-        Store._writeFile(true);                        // put the current data in the new folder
-        this.showDataFile(host);
-        toast(t('set.folderMoved',{dir:r.display}), 'success');
+        // The folder may already hold this profile's data (e.g. another Mac
+        // saving to the same iCloud folder). Never overwrite it silently.
+        let theirs = null;
+        try { const text = zoiDesktop.readData(Store.KEY); theirs = text ? Store.parseFileDoc(text) : null; } catch(e){}
+        const done = ()=>{ this.showDataFile(host); toast(t('set.folderMoved',{dir:r.display}), 'success'); };
+        if (!theirs || JSON.stringify(Store._normalize(structuredClone(theirs.data))) === JSON.stringify(Store.data)){
+          Store._writeFile(true); return done();
+        }
+        const when = theirs.savedAt ? new Date(theirs.savedAt).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}) : '—';
+        openModal(`<div class="modal"><div class="modal-head"><h3>${t('set.folderHasData')}</h3><button class="x-btn" data-close>${Icon.svg('x',{size:16})}</button></div>
+          <div class="modal-body"><p style="margin:0;color:var(--muted)">${t('set.folderHasDataBody',{dir:escapeHtml(r.display),time:when})}</p></div>
+          <div class="modal-foot"><button class="btn ghost" id="keepMine">${t('set.keepMine')}</button><button class="btn primary" id="useTheirs">${t('set.useTheirs')}</button></div></div>`);
+        document.getElementById('useTheirs').addEventListener('click', ()=>{
+          Store.data = Store._normalize(structuredClone(theirs.data)); Store.save();
+          setLang(Store.data.settings.lang||'en'); App.applyTheme(); App.applyLang();
+          closeModal(); App.go('settings'); done();
+        });
+        document.getElementById('keepMine').addEventListener('click', ()=>{ Store._writeFile(true); closeModal(); done(); });
       });
     }
     host.querySelector('#resetBtn').addEventListener('click', this.resetData);

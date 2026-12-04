@@ -55,7 +55,7 @@ On first launch macOS may also ask whether Zoi can access your Documents folder.
 
 ## Where your data lives
 
-The Mac app works without an account or an internet connection. If you click **Continue as guest**, Zoi saves everything you do in two places on your Mac:
+I didn't want the Mac app to depend on an account or an internet connection, so it works without either. If you click **Continue as guest**, Zoi saves everything you do in two places on your Mac:
 
 | What | Where | Why |
 | --- | --- | --- |
@@ -69,7 +69,7 @@ Zoi snapshots that database when it starts and every 6 hours after that, keeping
 To manage all of this, open **Settings → Your data** in the app:
 
 - **Show in Finder** opens the folder that holds your data file.
-- **Change folder…** changes where Zoi saves. If you pick a folder in iCloud Drive, your data follows you to your other Macs.
+- **Change folder…** changes where Zoi saves. A folder in iCloud Drive gives you a copy that another Mac picks up the next time Zoi starts there, and if the folder already holds Zoi data, Zoi asks which copy to keep. Each Mac writes the whole file, so don't keep Zoi open on two Macs at once this way. For live sync between Macs, use a Turso database (see [Settings files](#settings-files)).
 - **Export to file…** saves a dated backup wherever you choose, using the normal macOS Save dialog.
 - **Import from file…** loads a backup or any Zoi data file. Zoi shows you what's in the file and asks before it replaces anything.
 - **Clear all data** deletes everything, after asking you to confirm, so you can start over.
@@ -82,7 +82,7 @@ Exports use the same format as the data file, so Import accepts either one. An e
 
 <p align="center"><img src="docs/screenshots/dashboard-night.jpg" alt="The dashboard at night with a full moon"></p>
 
-The dashboard greets you according to the time of day and shows how many habits you have left today, your best streak, your 30-day consistency, a 30-day trend line, the last 7 days, your water and calories, and a heatmap of everything you've done.
+I laid the dashboard out like a magazine spread. A huge greeting changes with the time of day, and the line above it tells you how many habits are left today. Under a scrolling inscription, big numbers show what you've done today, your best streak, your 30-day consistency and your total completions. Numbered sections follow: today's habits and tasks, the 30-day trend and the last 7 days, your water and calories, and a heatmap of everything you've done.
 
 Habits can be simple check-offs, measurable counts ("read 20 pages", "8 glasses") or checklists with steps, and they can repeat daily, on chosen weekdays, or a set number of times a week. You can track habits you want to build or ones you want to quit. Each habit gets streaks, a longest streak, a completion rate and its own heatmap, plus a category, tags, a colour, an icon and an optional reminder.
 
@@ -108,7 +108,7 @@ Zoi also comes in English, German and Hindi, with accent colours, sound effects,
 
 ## The living sky
 
-The background is painted live on a canvas (`public/js/sky.js`) and follows your clock:
+I wanted Zoi to feel different depending on when you open it, so the background is painted live on a canvas (`public/js/sky.js`) and follows your clock:
 
 | Time | Scene |
 | --- | --- |
@@ -120,7 +120,7 @@ The background is painted live on a canvas (`public/js/sky.js`) and follows your
 
 Zoi picks the weather once a day from the date, so it stays the same when you reload and changes from one day to the next. When the hour changes, the sky fades into the next scene over a few seconds and the app's glows and button colours shift to match. If you'd rather keep one scene, lock it in **Settings → Appearance → Skyworld**.
 
-The opening film plays once each time you launch Zoi. A seal drawn in hairlines appears on a black screen, catches fire, and pulls you through the clouds into the world, which settles with the ZOI wordmark over a bridge. Click once to skip ahead and again at the end to go in. You can replay it from `⌘K` or the **View** menu, or turn it off in Settings.
+I also wanted launching the app to feel like starting a game, so a short film plays each time you open Zoi. A seal drawn in hairlines appears on a black screen, catches fire, and pulls you through the clouds into the world, which settles with the ZOI wordmark over a bridge. Click once to skip ahead and again at the end to go in. You can replay it from `⌘K` or the **View** menu, or turn it off in Settings.
 
 ## Run it from source
 
@@ -231,7 +231,7 @@ test/
   merge.js             sync merge rules
   backend.js           mail rendering and backups
 docs/
-  screenshots/, history/   (old planning notes from June 2026)
+  screenshots/          images used in this README
 ```
 
 ### Database tables
@@ -277,7 +277,7 @@ Errors come back as JSON: `400` for bad input, `401` when you're not signed in, 
 - Helmet sets security headers, including a Content Security Policy that only allows the app's own scripts and fonts (plus Google's sign-in on the website).
 - All input is validated, and each account's document is capped at 3 MB.
 - The Mac app's server only listens on `127.0.0.1`, so nothing else on your network can reach it. The page runs sandboxed and can only call a handful of named functions for files and dialogs.
-- Password-reset requests never reveal whether an account exists.
+- On a production server, password-reset requests never reveal whether an account exists. The Mac app and local dev show the reset link on screen, which does reveal it; that's the trade-off for not needing a mail server.
 
 ## Deploying the website
 
