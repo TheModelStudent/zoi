@@ -107,7 +107,7 @@ const Sky = {
   _sprites:[], _tinted:[], _tintKey:'',
   _stars:[], _cloudsFar:[], _cloudsNear:[], _cloudsHigh:[], _towers:[],
   _drops:[], _ripples:[], _flakes:[], _petals:[], _flies:[], _glints:[], _wishes:[], _birds:[],
-  _nextWish:0, _static:false,
+  _nextWish:0, _static:false, _k:1, _last:0, _idle:false,
 
   /* ================= lifecycle ================= */
   start(){
@@ -206,7 +206,7 @@ const Sky = {
 
   /* ================= world construction ================= */
   _resize(){
-    this._dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    this._dpr = .75; // a soft, painted sky: retina resolution would quadruple the work for no visible gain
     this._W = innerWidth; this._H = innerHeight;
     this._cv.width = Math.round(this._W * this._dpr);
     this._cv.height = Math.round(this._H * this._dpr);
@@ -316,9 +316,19 @@ const Sky = {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this._static = s.animations === false || s.ambient === false || reduce;
     if (this._static){ this._frame(performance.now(), true); return; }
-    const step = (now)=>{ this._frame(now); this._raf = requestAnimationFrame(step); };
+    const step = (now)=>{
+      this._raf = requestAnimationFrame(step);
+      const gap = this._idle ? 125 : 41;          // ms between frames: ~8 fps behind other apps, ~24 fps in front
+      if (now - this._last < gap - 2) return;
+      this._k = this._last ? Math.min(8, (now - this._last) / 16.67) : 1;
+      this._last = now;
+      this._frame(now);
+    };
     this._raf = requestAnimationFrame(step);
   },
+
+  // slow right down while Zoi isn't the window you're using
+  setIdle(idle){ if (this._idle === idle) return; this._idle = idle; this._last = 0; },
 
   _mix(a,b,k){ return a + (b-a)*k; },
   _mixC(a,b,k){ return [this._mix(a[0],b[0],k), this._mix(a[1],b[1],k), this._mix(a[2],b[2],k)]; },
@@ -357,7 +367,7 @@ const Sky = {
     /* --- stars --- */
     if (p.starA > .02){
       for (const st of this._stars){
-        st.tw += st.twv;
+        st.tw += st.twv*this._k;
         const a = (Math.sin(st.tw)*.45+.55) * st.a * p.starA;
         ctx.globalAlpha = a; ctx.fillStyle = '#dfe9ff';
         ctx.beginPath(); ctx.arc(st.x*W, st.y*H, st.r, 0, Math.PI*2); ctx.fill();
@@ -430,7 +440,7 @@ const Sky = {
   _drawCloudBand(list, p, t, aMul, once){
     const ctx = this._ctx, W = this._W, H = this._H;
     for (const c of list){
-      if (!once) c.x += c.v * .016;
+      if (!once) c.x += c.v * .016 * this._k;
       const sp = this._tinted[c.i] || this._sprites[c.i];
       const w = sp.width*c.s, h = sp.height*c.s;
       if (c.x > W + w) c.x = -w; if (c.x < -w) c.x = W + w;
@@ -495,7 +505,7 @@ const Sky = {
     const wind = -.22 + Math.sin(t*.22)*.12;       // gusts
     ctx.strokeStyle = `rgba(200,220,240,1)`; ctx.lineCap = 'round';
     for (const d of this._drops){
-      if (!this._static){ d.y += d.v*p.rain; d.x += d.v*wind*p.rain; }
+      if (!this._static){ const k = this._k; d.y += d.v*p.rain*k; d.x += d.v*wind*p.rain*k; }
       if (d.y > H*.96){
         if (Math.random() < .25 && this._ripples.length < 34)
           this._ripples.push({ x:d.x, y:H*(.955+Math.random()*.04), r:1, max:6+d.z*10, life:0 });
@@ -519,7 +529,7 @@ const Sky = {
     ctx.fillStyle = '#f2f7ff';
     for (const f of this._flakes){
       if (!this._static){
-        f.sw += f.swv; f.y += f.v*p.snow; f.x += Math.sin(f.sw)*f.swa*.012;
+        const k = this._k; f.sw += f.swv*k; f.y += f.v*p.snow*k; f.x += Math.sin(f.sw)*f.swa*.012*k;
         if (f.y > H+6){ f.y = -8; f.x = Math.random()*W; }
       }
       ctx.globalAlpha = f.a * p.snow * (.6 + .4*Math.sin(f.sw*2));
@@ -532,8 +542,8 @@ const Sky = {
     const ctx = this._ctx, W = this._W, H = this._H;
     for (const pt of this._petals){
       if (!this._static){
-        pt.ph += .02; pt.rot += pt.rv;
-        pt.y += pt.v*p.petals; pt.x += pt.vx + Math.sin(pt.ph)*0.5;
+        const k = this._k; pt.ph += .02*k; pt.rot += pt.rv*k;
+        pt.y += pt.v*p.petals*k; pt.x += (pt.vx + Math.sin(pt.ph)*0.5)*k;
         if (pt.y > H+8 || pt.x > W+8){ pt.y = -10; pt.x = Math.random()*W - W*.1; }
       }
       ctx.save(); ctx.translate(pt.x, pt.y); ctx.rotate(pt.rot);
@@ -551,7 +561,7 @@ const Sky = {
     const ctx = this._ctx, W = this._W, H = this._H;
     for (const m of this._flies){
       if (!this._static){
-        m.y -= m.v; m.x += Math.sin((m.y+m.seed)/90)*.3; m.tw += m.twv;
+        const k = this._k; m.y -= m.v*k; m.x += Math.sin((m.y+m.seed)/90)*.3*k; m.tw += m.twv*k;
         if (m.y < -20){ m.y = H+12; m.x = Math.random()*W; }
       }
       const a = (Math.sin(m.tw)*.5+.5) * m.a * p.fire;
@@ -581,7 +591,7 @@ const Sky = {
     const ctx = this._ctx, W = this._W;
     ctx.strokeStyle = `rgba(30,50,80,${.5*p.birds})`; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
     for (const b of this._birds){
-      if (!this._static){ b.x += b.v; b.fl += b.flv; if (b.x > W*1.15){ b.x = -W*.15; b.y = this._rnd(.1,.3)*this._H; } }
+      if (!this._static){ b.x += b.v*this._k; b.fl += b.flv*this._k; if (b.x > W*1.15){ b.x = -W*.15; b.y = this._rnd(.1,.3)*this._H; } }
       const f = Math.sin(b.fl)*b.s*.5;
       ctx.beginPath();
       ctx.moveTo(b.x - b.s, b.y + f);
@@ -601,7 +611,7 @@ const Sky = {
     }
     this._wishes = this._wishes.filter(w=>w.life < w.max && w.x > -90 && w.x < W+90);
     for (const w of this._wishes){
-      w.life++; w.x += w.vx; w.y += w.vy;
+      w.life += this._k; w.x += w.vx*this._k; w.y += w.vy*this._k;
       const k = 1 - w.life/w.max;
       const tx = w.x - w.vx*10, ty = w.y - w.vy*10;
       const gr = ctx.createLinearGradient(w.x, w.y, tx, ty);

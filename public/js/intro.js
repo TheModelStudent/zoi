@@ -205,6 +205,7 @@ const Intro = {
 
     /* ---------- draw ---------- */
     const draw = (now)=>{
+      if (!el.isConnected){ cancelAnimationFrame(this._raf); return; }   // film removed: stop drawing
       let t = (now - t0)/1000 + skipTo;
       const kRush  = ease((t - T_IGNITE) / 2.7);                  // pulled through the clouds
       const kWorld = entering ? 1 : ease((t - T_WORLD) / 2.8);    // the world resolves

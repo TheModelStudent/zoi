@@ -123,6 +123,7 @@ const App = {
     const home = document.getElementById('brandHome');
     if (home) home.addEventListener('click',()=>this.go('dashboard'));
     this.startCursorHalo();
+    this.watchIdle();
 
     const search = document.getElementById('globalSearch');
     search.addEventListener('input', e=>{
@@ -162,12 +163,23 @@ const App = {
     }, {passive:true});
     addEventListener('pointerdown', ()=>c.classList.add('press'));
     addEventListener('pointerup', ()=>c.classList.remove('press'));
+    // only animates while catching up with the pointer, then goes quiet
+    let raf = 0;
     const step = ()=>{
       x += (tx-x)*.16; y += (ty-y)*.16;
       c.style.transform = `translate(${x}px,${y}px)`;
-      requestAnimationFrame(step);
+      raf = (Math.abs(tx-x) > .3 || Math.abs(ty-y) > .3) ? requestAnimationFrame(step) : 0;
     };
-    requestAnimationFrame(step);
+    addEventListener('pointermove', ()=>{ if (!raf) raf = requestAnimationFrame(step); }, {passive:true});
+  },
+
+  // Pause decorative motion while Zoi isn't the window you're using.
+  watchIdle(){
+    const set = (idle)=>{ document.documentElement.classList.toggle('zoi-idle', idle); if (window.Sky) Sky.setIdle(idle); };
+    addEventListener('blur', ()=>set(true));
+    addEventListener('focus', ()=>set(false));
+    document.addEventListener('visibilitychange', ()=>set(document.hidden || !document.hasFocus()));
+    set(document.hidden || !document.hasFocus());
   },
 
   go(view){
