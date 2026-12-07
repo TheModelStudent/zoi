@@ -57,11 +57,7 @@ router.use(['/auth/login', '/auth/signup', '/auth/oauth', '/auth/forgot', '/auth
    hardcoding anything. The Google client id is public by design. */
 router.get('/config', (req, res) => {
   res.json({
-    // Google refuses sign-in inside embedded app windows, so the Mac app
-    // offers email accounts only; the website keeps Google sign-in.
-    googleClientId: process.env.ZOI_DESKTOP === '1' ? null : (process.env.GOOGLE_CLIENT_ID || null),
-    appleEnabled: !!process.env.APPLE_CLIENT_ID,
-    desktop: process.env.ZOI_DESKTOP === '1',
+    googleClientId: process.env.GOOGLE_CLIENT_ID || null,
     mail: mailer.enabled()
   });
 });

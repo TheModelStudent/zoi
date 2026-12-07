@@ -4,14 +4,12 @@
    • Serves the static SPA from /public
    • Exposes the JSON API under /api (accounts, sessions, sync)
    Run:  npm run dev   (or)   node server.js
-   Embed: require('./server').start({ port, host })  ← the Mac app does this
    Env:  PORT, HOST, NODE_ENV, DATABASE_PATH, TURSO_*, GOOGLE_CLIENT_ID,
          SMTP_URL, MAIL_FROM, BACKUP_*
    =========================================================== */
 const path = require('path');
-// load .env for local dev (no-op if absent). The desktop app points
-// ZOI_ENV_FILE at ~/Library/Application Support/Zoi/zoi.env instead.
-require('dotenv').config({ path: process.env.ZOI_ENV_FILE || path.join(__dirname, '.env'), quiet: true });
+// load .env if there is one (everything has a default without it)
+require('dotenv').config({ path: path.join(__dirname, '.env'), quiet: true });
 const express = require('express');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
@@ -123,8 +121,7 @@ app.use((err, req, res, _next) => {
 
 /* ---------------- boot ----------------
    start() initializes the database, begins listening and resolves with the
-   bound port. It never calls process.exit — the CLI wrapper below does, the
-   desktop app shows a dialog instead. */
+   bound port. It never calls process.exit; the CLI wrapper below does. */
 function start({ port = PORT, host = process.env.HOST } = {}){
   return init().then(() => new Promise((resolve, reject) => {
     const server = app.listen(port, host, () => {

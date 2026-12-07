@@ -103,9 +103,9 @@ const cookieOf = (res) => (res.headers.get('set-cookie') || '').split(';')[0];
   await check('versioned PUT rejects a malformed version (400)', async () => {
     assert.equal((await api('PUT', '/api/data', { data: {}, baseUpdatedAt: 'abc' }, cookie)).status, 400);
   });
-  await check('public config reports provider + desktop flags', async () => {
+  await check('public config reports the sign-in and mail options', async () => {
     const c = await (await fetch(BASE + '/api/config')).json();
-    assert.ok('googleClientId' in c && 'desktop' in c && 'mail' in c);
+    assert.ok('googleClientId' in c && 'mail' in c);
   });
 
   await check('cross-origin POST blocked by CSRF guard (403)', async () => {

@@ -10,7 +10,7 @@ services:
     name: zoi
     runtime: node
     plan: free
-    buildCommand: npm install --omit=dev   # skip Electron + the Mac build tools
+    buildCommand: npm install --omit=dev
     startCommand: npm start
     healthCheckPath: /healthz
     envVars:
