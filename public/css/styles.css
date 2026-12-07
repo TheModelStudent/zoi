@@ -785,6 +785,7 @@ body.light .glass-pct{text-shadow:0 1px 6px rgba(20,40,70,.45)}
 .ptag.imp{background:rgba(255,180,92,.12);color:#ffd0a0}
 .ptag.urg{background:rgba(255,70,85,.12);color:#ff9aa3}
 .sched-chip{display:inline-flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:10px;font-weight:500;padding:3px 10px;border-radius:999px;background:rgba(143,212,255,.06);color:var(--muted);letter-spacing:.04em}
+.sched-chip.late{color:var(--red);background:rgba(255,70,85,.09)}
 .task-actions{display:flex;gap:5px;opacity:0;transition:.2s}
 .task-row:hover .task-actions{opacity:1}
 @media(hover:none){.task-actions{opacity:1}}

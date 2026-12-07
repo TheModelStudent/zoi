@@ -104,8 +104,8 @@ const Habits = {
     const e = Store.log(habitId, dateKey) || {};
     if (h.subtasks && h.subtasks.length){
       // toggle the whole checklist on/off for the day
-      if (wasComplete){ e.sub = {}; }
-      else { e.sub = {}; h.subtasks.forEach(s=>e.sub[s.id]=true); }
+      if (wasComplete){ e.sub = {}; delete e.done; }
+      else { e.sub = {}; h.subtasks.forEach(s=>e.sub[s.id]=true); e.done = true; }
     } else if (h.goalType === 'count'){
       e.count = wasComplete ? 0 : (h.targetCount||1);
     } else {

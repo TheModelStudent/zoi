@@ -54,7 +54,7 @@ Views.tasks = {
       if (this.filter==='done') return tk.kind==='recurring' ? Store.taskDoneOn(tk.id,today) : tk.done;
       if (this.filter==='today') return tk.kind==='recurring'
           ? TaskLogic.scheduledOn(tk,new Date())
-          : (!tk.done && tk.date===today);
+          : (!tk.done && !!tk.date && tk.date<=today);
       /* active */ return tk.kind==='recurring' ? !Store.taskDoneOn(tk.id,today) : !tk.done;
     };
     const sortFn = (a,b)=>{
@@ -69,8 +69,8 @@ Views.tasks = {
       all: all.length,
       recurring: byCat('recurring').length,
       regular: byCat('regular').length,
-      active: all.filter(tk=>TaskLogic.activeToday(tk)).length,
-      today: all.filter(tk=> tk.kind==='recurring' ? TaskLogic.scheduledOn(tk,new Date()) : (!tk.done&&tk.date===today)).length,
+      active: all.filter(tk=> tk.kind==='recurring' ? !Store.taskDoneOn(tk.id,today) : !tk.done).length,
+      today: all.filter(tk=> tk.kind==='recurring' ? TaskLogic.scheduledOn(tk,new Date()) : (!tk.done&&!!tk.date&&tk.date<=today)).length,
       done: all.filter(tk=> tk.kind==='recurring' ? Store.taskDoneOn(tk.id,today) : tk.done).length
     };
 
@@ -191,7 +191,7 @@ Views.tasks = {
           ${rec&&TaskLogic.streak(tk)>0?`<span class="rec-streak">${Icon.svg('flame',{size:11})} ${TaskLogic.streak(tk)}</span>`:''}
           ${!rec&&tk.repeatType==='count'?`<span class="rep-chip">${Icon.svg('repeat',{size:11})} ${tk.repeatDone}/${tk.repeatTarget} ${t('tasks.times')}</span>`:''}
           ${pr.rank>0?`<span class="ptag ${pr.key}">${Icon.svg(pr.rank===3?'zap':pr.rank===2?'zap':'star',{size:11})} ${t('tasks.p.'+pr.key)}</span>`:''}
-          ${sched?`<span class="sched-chip">${Icon.svg('clock',{size:11})} ${sched}</span>`:''}
+          ${sched?`<span class="sched-chip${TaskLogic.overdue(tk)?' late':''}">${Icon.svg('clock',{size:11})} ${TaskLogic.overdue(tk)?t('tasks.overdue')+' · ':''}${sched}</span>`:''}
           ${tagChips}
         </div>
         ${sub?`<div class="subtask-panel"><div class="subtask-inner">

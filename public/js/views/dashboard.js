@@ -186,7 +186,7 @@ Views.dashboard = {
       <span class="dt-title">${escapeHtml(tk.title)}</span>
       ${tk.kind==='recurring'?`<span class="rec-chip">${Icon.svg('repeat',{size:11})}</span>`:tk.repeatType==='count'?`<span class="rep-chip">${tk.repeatDone}/${tk.repeatTarget}</span>`:''}
       ${tk.urgent?`<span class="ptag urgent">${Icon.svg('zap',{size:11})}</span>`:''}${tk.important?`<span class="ptag important">${Icon.svg('star',{size:11})}</span>`:''}
-      ${tk.kind==='regular'&&tk.date&&tk.time?`<span class="sched-chip">${Icon.svg('clock',{size:11})} ${fmtTime(tk.time)}</span>`:''}
+      ${TaskLogic.overdue(tk)?`<span class="sched-chip late">${t('tasks.overdue')}</span>`:tk.kind==='regular'&&tk.date&&tk.time?`<span class="sched-chip">${Icon.svg('clock',{size:11})} ${fmtTime(tk.time)}</span>`:''}
     </div>`).join('');
     dt.querySelectorAll('[data-done]').forEach(b=>b.addEventListener('click',()=>{
       const tk=Store.task(b.dataset.done); if(!tk) return;

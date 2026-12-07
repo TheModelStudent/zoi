@@ -407,6 +407,33 @@ window.D = D;
 const DOW_LABELS = ['Su','Mo','Tu','We','Th','Fr','Sa'];
 window.DOW_LABELS = DOW_LABELS;
 
+/* "N× per week" habits and tasks: a week counts once it has N check-ins, and
+   the week you're in is never held against you while it's still going.
+   Streaks are counted in check-ins across an unbroken run of such weeks. */
+function weeklyStreaks(doneOn, target, weeks = 104){
+  const ws = (Store.data && Store.data.settings && Store.data.settings.weekStart != null) ? Store.data.settings.weekStart : 1;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const thisWeek = D.startOfWeek(today, ws);
+  let best = 0, run = 0;
+  for (let w = weeks - 1; w >= 0; w--){
+    const start = D.addDays(thisWeek, -7 * w);
+    let n = 0;
+    for (let i = 0; i < 7; i++){
+      const d = D.addDays(start, i);
+      if (d > today) break;
+      if (doneOn(D.key(d))) n++;
+    }
+    if (n >= target || w === 0){ run += n; best = Math.max(best, run); }
+    else run = 0;
+  }
+  return { current: run, best };
+}
+function doneThisWeek(doneOn){
+  const ws = (Store.data && Store.data.settings && Store.data.settings.weekStart != null) ? Store.data.settings.weekStart : 1;
+  return D.weekDates(new Date(), ws).filter((d)=>doneOn(D.key(d))).length;
+}
+window.weeklyStreaks = weeklyStreaks;
+
 /* ---------------- Habit logic helpers ---------------- */
 const HabitLogic = {
   // is the habit scheduled on this date?
@@ -422,8 +449,9 @@ const HabitLogic = {
     const e = Store.log(habit.id, dateKey);
     // a habit with a checklist is complete once every step is checked that day
     if (habit.subtasks && habit.subtasks.length){
-      if (!e || !e.sub) return false;
-      return habit.subtasks.every(s => e.sub[s.id]);
+      if (!e) return false;
+      if (e.done) return true;        // finished that day (adding a step later doesn't undo it)
+      return !!e.sub && habit.subtasks.every(s => e.sub[s.id]);
     }
     if (!e) return false;
     if (habit.goalType === 'count') return (e.count||0) >= (habit.targetCount||1);
@@ -446,14 +474,30 @@ const HabitLogic = {
     const e = Store.log(habit.id, dateKey) || {};
     e.sub = e.sub || {};
     if (e.sub[subId]) delete e.sub[subId]; else e.sub[subId] = true;
+    if (habit.subtasks.every(s => e.sub[s.id])) e.done = true; else delete e.done;
     const any = Object.keys(e.sub).length>0 || e.done || e.count;
     Store.setLog(habit.id, dateKey, any ? e : null);
   },
-  // current streak counting only scheduled days
+  // "N× per week" habits: how many times a week (0 for every other kind)
+  perWeek(habit){
+    const f = habit.frequency || {};
+    return f.type === 'weekly' ? Math.max(1, +f.timesPerWeek || 3) : 0;
+  },
+  // the first day the habit could have been done: the day it was made, or
+  // its oldest log if that is older (imported or sample data)
+  firstDay(habit){
+    let first = habit.createdAt ? new Date(habit.createdAt) : null;
+    const keys = Object.keys(Store.data.logs[habit.id] || {}).sort();
+    if (keys.length){ const k = D.parse(keys[0]); if (!first || k < first) first = k; }
+    if (first) first.setHours(0,0,0,0);
+    return first;
+  },
+  // current streak counting only scheduled days (today may still be open)
   currentStreak(habit){
+    const target = HabitLogic.perWeek(habit);
+    if (target) return weeklyStreaks((k)=>HabitLogic.isComplete(habit, k), target).current;
     let streak = 0;
     let d = new Date(); d.setHours(0,0,0,0);
-    // allow today to be incomplete without breaking streak (grace for "not done yet")
     let first = true;
     for (let i=0; i<730; i++){
       const dateKey = D.key(d);
@@ -468,32 +512,39 @@ const HabitLogic = {
     return streak;
   },
   longestStreak(habit){
-    const m = Store.data.logs[habit.id] || {};
-    // gather completed dates
+    const target = HabitLogic.perWeek(habit);
+    if (target) return weeklyStreaks((k)=>HabitLogic.isComplete(habit, k), target).best;
     let best = 0, run = 0;
-    // walk last 2 years day by day
     let d = D.addDays(new Date(), -730); d.setHours(0,0,0,0);
     const end = new Date(); end.setHours(0,0,0,0);
     while (d <= end){
       if (HabitLogic.scheduledOn(habit, d)){
         if (HabitLogic.isComplete(habit, D.key(d))){ run++; best = Math.max(best, run); }
-        else run = 0;
+        else if (+d !== +end) run = 0;          // today may still be open
       }
       d = D.addDays(d, 1);
     }
     return best;
   },
-  // completion rate over last N scheduled days
+  // share of the last N days' check-ins that were done. Counts only from the
+  // day the habit was made, and today only once it's done. "N× per week"
+  // habits are measured against N a week, not against every day.
   completionRate(habit, days=30){
-    let scheduled = 0, done = 0;
-    let d = new Date(); d.setHours(0,0,0,0);
-    for (let i=0;i<days;i++){
-      if (HabitLogic.scheduledOn(habit, d)){
-        scheduled++;
-        if (HabitLogic.isComplete(habit, D.key(d))) done++;
-      }
-      d = D.addDays(d,-1);
+    const today = new Date(); today.setHours(0,0,0,0);
+    let from = D.addDays(today, -(days-1));
+    const first = HabitLogic.firstDay(habit);
+    if (first && first > from) from = first;
+    const target = HabitLogic.perWeek(habit);
+    let scheduled = 0, done = 0, span = 0;
+    for (let d = from; d <= today; d = D.addDays(d, 1)){
+      const ok = HabitLogic.isComplete(habit, D.key(d));
+      const isToday = +d === +today;
+      if (isToday && !ok) continue;
+      span++;
+      if (target){ if (ok) done++; continue; }
+      if (HabitLogic.scheduledOn(habit, d)){ scheduled++; if (ok) done++; }
     }
+    if (target) return span ? Math.min(1, done / (target * span / 7)) : 0;
     return scheduled ? done/scheduled : 0;
   },
   frequencyLabel(habit){
@@ -530,16 +581,31 @@ const TaskLogic = {
     const done = task.subtasks.filter(s=>s.done).length;
     return { done, total: task.subtasks.length, pct: done/task.subtasks.length };
   },
-  // does the task still need attention today?
+  // "N× per week" recurring tasks: how many times a week (0 otherwise)
+  perWeek(task){
+    const f = task.kind === 'recurring' && task.recurrence || {};
+    return f.type === 'weekly' ? Math.max(1, +f.timesPerWeek || 3) : 0;
+  },
+  // does the task still need attention today? (overdue ones do too; a weekly
+  // task stops asking once this week's count is reached)
   activeToday(task){
     const today = D.today();
-    if (task.kind === 'recurring') return TaskLogic.scheduledOn(task, new Date()) && !Store.taskDoneOn(task.id, today);
+    if (task.kind === 'recurring'){
+      if (!TaskLogic.scheduledOn(task, new Date()) || Store.taskDoneOn(task.id, today)) return false;
+      const target = TaskLogic.perWeek(task);
+      return !target || doneThisWeek((k)=>Store.taskDoneOn(task.id, k)) < target;
+    }
     if (task.done) return false;
-    return task.date ? task.date === today : true;
+    return task.date ? task.date <= today : true;
+  },
+  overdue(task){
+    return task.kind !== 'recurring' && !task.done && !!task.date && task.date < D.today();
   },
   // current streak of a recurring task (scheduled days only)
   streak(task){
     if (task.kind !== 'recurring') return 0;
+    const target = TaskLogic.perWeek(task);
+    if (target) return weeklyStreaks((k)=>Store.taskDoneOn(task.id, k), target).current;
     let streak = 0, first = true;
     let d = new Date(); d.setHours(0,0,0,0);
     for (let i=0;i<730;i++){
