@@ -112,6 +112,12 @@ Views.settings = {
           <input type="file" id="importFile" accept="application/json,.json" style="display:none"/>
         </div>
 
+        ${window.zoiDesktop ? '' : `<div class="card install-card">
+          <h4 class="card-title">${Icon.svg('download',{size:14})} ${t('set.install')}</h4>
+          <div id="installPanel">${this.installPanel()}</div>
+          <p class="data-hint">${t('set.installNote')}</p>
+        </div>`}
+
         <div class="card">
           <h4 class="card-title">${Icon.svg('sparkles',{size:14})} ${t('set.demo')}</h4>
           <p style="color:var(--muted);font-size:13px;margin:0 0 14px">${t('set.demoSub')}</p>
@@ -162,6 +168,24 @@ Views.settings = {
     this.bindDataPanel(host);
     host.querySelector('#resetBtn').addEventListener('click', this.resetData);
     host.querySelector('#seedBtn').addEventListener('click', this.seedData);
+    const ip = host.querySelector('#installPanel');
+    if (ip) ip.addEventListener('click', async (e)=>{
+      if (!e.target.closest('#installBtn') || !App.installPrompt) return;
+      const p = App.installPrompt; App.installPrompt = null;
+      p.prompt();
+      try { await p.userChoice; } catch(_){}
+      ip.innerHTML = this.installPanel();
+    });
+  },
+
+  /* Install card: a real button where the browser offers one (Chrome, Edge,
+     Android), the Share-menu steps on iPhone/iPad, a short guide elsewhere. */
+  installPanel(){
+    const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+    if (standalone) return `<p class="df-note">${t('set.installed')}</p>`;
+    if (App.installPrompt) return `<button class="btn sm primary" id="installBtn">${Icon.svg('download',{size:14})} ${t('set.installBtn')}</button>`;
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    return `<p class="df-note">${t(ios ? 'set.installIos' : 'set.installOther')}</p>`;
   },
 
   /* ---------------- Account management card ---------------- */

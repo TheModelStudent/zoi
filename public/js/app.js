@@ -27,6 +27,26 @@ const App = {
     window.addEventListener('online', ()=>Store.flushNow());
     setInterval(()=>{ if (document.visibilityState==='visible') Store.pull(); }, 45000);
     Auth.start();                                // boots the app (session / guest / cloud) or shows login
+    this.setUpInstall();
+  },
+
+  /* Website only: works offline after the first visit, and can be installed
+     on a phone or computer. Not in the Mac app (it has its own files) and not
+     on localhost unless asked (localStorage zoi.sw = 1), so edits show at once. */
+  setUpInstall(){
+    window.addEventListener('beforeinstallprompt', (e)=>{
+      e.preventDefault(); this.installPrompt = e;
+      const ip = document.getElementById('installPanel');
+      if (ip && window.Views && Views.settings) ip.innerHTML = Views.settings.installPanel();
+    });
+    window.addEventListener('appinstalled', ()=>{ this.installPrompt = null; });
+    if (!('serviceWorker' in navigator) || window.zoiDesktop || !/^https?:$/.test(location.protocol)) return;
+    const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+    if (local && localStorage.getItem('zoi.sw') !== '1') return;
+    const css = document.querySelector('link[href*="styles.css"]');
+    const v = ((css && css.getAttribute('href').match(/v=([^&]+)/)) || [])[1] || 'dev';
+    const go = ()=>navigator.serviceWorker.register('sw.js?v=' + encodeURIComponent(v)).catch(()=>{});
+    if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once:true });
   },
 
   hideSplash(){ const s=document.getElementById('bootSplash'); if(s){ s.classList.add('hide'); setTimeout(()=>s.remove(), 400); } },

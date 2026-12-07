@@ -2,10 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Zoi — Step Into Your World</title>
   <meta name="description" content="Zoi — a dreamlike productivity app: habit streaks & stats, recurring tasks, a thoughts parking lot, notes, and cross-device sync — set in a world above the clouds." />
   <meta name="theme-color" content="#080d22" />
+  <!-- installable on a phone or computer (Add to Home Screen / Install app) -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Zoi" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <!-- "auto": look for a Zoi server (accounts + sync). The GitHub Pages build
        sets this to "static": no server, data stays on the device. -->
   <meta name="zoi-mode" content="auto" />

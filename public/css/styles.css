@@ -1056,6 +1056,19 @@ body.light .auth-apple{background:#000;color:#fff}
   .task-actions .mini-btn{padding:5px}
 }
 
+/* ============== Installed on a phone: keep clear of the notch and home bar ============== */
+.topnav{height:calc(64px + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px);
+  padding-left:max(clamp(18px,3vw,44px), env(safe-area-inset-left,0px));
+  padding-right:max(clamp(18px,3vw,44px), env(safe-area-inset-right,0px))}
+.stage{top:calc(64px + env(safe-area-inset-top,0px))}
+.view-host{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px))}
+.toast-root{bottom:calc(24px + env(safe-area-inset-bottom,0px));right:max(24px, env(safe-area-inset-right,0px))}
+@media (max-width:820px){
+  .view-host{padding-left:max(18px, env(safe-area-inset-left,0px));padding-right:max(18px, env(safe-area-inset-right,0px));
+    padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
+}
+@media (max-width:560px){ .toast-root{left:16px;right:16px} }
+
 /* ============== Boot splash · loading ============== */
 #bootSplash{position:fixed;inset:0;z-index:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;
   background:
@@ -1439,9 +1452,17 @@ html.desktop #introRoot .in-skip{-webkit-app-region:no-drag}
 .data-card .data-counts{color:var(--muted);font-size:13px;margin:0 0 14px}
 .data-card .data-hint{color:var(--faint);font-size:12px;margin:12px 0 0}
 .data-card .df-note{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.55}
+.install-card .df-note{font-size:13px;color:var(--muted);margin:0;line-height:1.6}
+.install-card .data-hint{color:var(--faint);font-size:12px;margin:12px 0 0;line-height:1.55}
 .data-card .df-warn{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--amber);margin-top:6px}
 .data-card .df-warn .icn{width:12px;height:12px}
 
-/* While Zoi isn't the window you're using, decorative motion pauses (app.js
-   sets .zoi-idle on blur / hidden). Saves battery; resumes on return. */
-html.zoi-idle *,html.zoi-idle *::before,html.zoi-idle *::after{animation-play-state:paused!important}
+/* While Zoi isn't the window you're using, the looping decorations pause
+   (app.js sets .zoi-idle on blur / hidden). Saves battery; resumes on return.
+   Only looping ones: an entrance animation paused at its first frame would
+   leave text invisible in a window you can still see. */
+html.zoi-idle :is(.scroll-cue .sc-dot, .scroll-cue .sc-chev,
+  .water .wave, .water .bubble, .focus-pill, .focus-ring-wrap.live .focus-time,
+  .in-seal .sl-rot, .in-enter.show, .mq-track, #bootSplash .bs-mark, #bootSplash .bs-mark svg){animation-play-state:paused!important}
+html.zoi-idle .section-head h2::before{animation-play-state:paused!important}
+html.zoi-idle .in-title.show .in-name{animation-play-state:running,paused!important}
