@@ -16,10 +16,9 @@ data/
 *.log
 .DS_Store
 
-# desktop build output (installers go to GitHub Releases, not the repo)
-dist/
-desktop/build/icon.iconset/
-
-# Mac app build output
+# Mac app build output (the .dmg / .zip go to GitHub Releases, not the repo)
 dist-mac/
 .build-mac/
+
+# website build (made by the Pages workflow)
+_site/

@@ -31,8 +31,8 @@ const App = {
   },
 
   /* Website only: works offline after the first visit, and can be installed
-     on a phone or computer. Not in the Mac app (it has its own files) and not
-     on localhost unless asked (localStorage zoi.sw = 1), so edits show at once. */
+     on a phone or computer. Not in the Mac app (it has its own files). To try
+     it on a local server, set localStorage zoi.sw = 1. */
   setUpInstall(){
     window.addEventListener('beforeinstallprompt', (e)=>{
       e.preventDefault(); this.installPrompt = e;
@@ -41,8 +41,10 @@ const App = {
     });
     window.addEventListener('appinstalled', ()=>{ this.installPrompt = null; });
     if (!('serviceWorker' in navigator) || window.zoiDesktop || !/^https?:$/.test(location.protocol)) return;
-    const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-    if (local && localStorage.getItem('zoi.sw') !== '1') return;
+    // Only the static site (GitHub Pages) works offline. A Zoi server keeps its
+    // old behaviour, so a signed-in account never opens from a stale copy.
+    const mode = document.querySelector('meta[name="zoi-mode"]');
+    if ((mode && mode.content) !== 'static' && localStorage.getItem('zoi.sw') !== '1') return;
     const css = document.querySelector('link[href*="styles.css"]');
     const v = ((css && css.getAttribute('href').match(/v=([^&]+)/)) || [])[1] || 'dev';
     const go = ()=>navigator.serviceWorker.register('sw.js?v=' + encodeURIComponent(v)).catch(()=>{});

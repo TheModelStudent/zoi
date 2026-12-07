@@ -2,7 +2,6 @@
   "name": "Zoi — Step Into Your World",
   "short_name": "Zoi",
   "description": "Habits, tasks, focus, self-care and notes, set in a world above the clouds. Your data stays on your device.",
-  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

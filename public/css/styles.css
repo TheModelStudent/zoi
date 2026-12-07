@@ -1430,17 +1430,6 @@ body.anim-off .mq-track{animation:none}
 .ed-cols.c-8-4{grid-template-columns:minmax(0,8fr) minmax(0,4fr)}
 @media(max-width:980px){.ed-cols.c-5-7,.ed-cols.c-6-6,.ed-cols.c-8-4{grid-template-columns:1fr}}
 
-/* ══════════════ Mac app — native title bar ══════════════
-   html.desktop is set by desktop/preload.js. The top nav doubles as the
-   window's title bar: draggable, with room for the traffic lights. */
-html.desktop .topnav{padding-left:96px;-webkit-app-region:drag;user-select:none}
-html.desktop .topnav button,html.desktop .topnav input,html.desktop .topnav .search-wrap,
-html.desktop .topnav a,html.desktop .topnav .streak-pill{-webkit-app-region:no-drag}
-html.desktop #authRoot::before{content:'';position:fixed;top:0;left:0;right:0;height:44px;-webkit-app-region:drag;z-index:1}
-html.desktop .menu-overlay::before{content:'';position:absolute;top:0;left:0;right:0;height:44px;-webkit-app-region:drag}
-html.desktop .mo-close{-webkit-app-region:no-drag}
-html.desktop #introRoot .in-skip{-webkit-app-region:no-drag}
-
 /* Settings → data file panel (Mac app) */
 .data-file{display:flex;flex-direction:column;gap:6px;margin:0 0 16px;padding:14px 16px;border-radius:var(--radius-sm);
   border:1px solid var(--border);background:rgba(3,6,16,.5)}
