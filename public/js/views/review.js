@@ -87,7 +87,8 @@ Views.review = {
 
   habitRow(x){
     const h = x.habit;
-    const frac = (s)=> !s ? '—' : HabitLogic.perWeek(h) ? `${Math.round(s.done)}/${Math.round(s.due) || 1}` : `${s.done}/${s.due}`;
+    const per = HabitLogic.perWeek(h);
+    const frac = (s)=> !s ? '—' : per ? t('rev.timesOf', { n: Math.round(s.done), goal: per }) : `${s.done}/${s.due}`;
     let change;
     if (x.isNew) change = `<span class="rt-chip new">${t('rev.new')}</span>`;
     else if (x.delta == null) change = '—';
