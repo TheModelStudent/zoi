@@ -1,13 +1,16 @@
 #!/bin/bash
 # Renders the app icons from design/icon.svg (rounded tile) and
 # design/icon-square.svg (full-bleed, for phones that round it themselves).
-# Uses Quick Look and sips, both built into macOS.  Run: npm run icons
+# Uses Quick Look and sips, both built into macOS, and Swift (part of the
+# Xcode Command Line Tools) to make the rounded tile's corners transparent,
+# since Quick Look renders on white.  Run: npm run icons
 set -euo pipefail
 cd "$(dirname "$0")/.."
 TMP="$(mktemp -d)"; trap 'rm -rf -- "$TMP"' EXIT
 
 render() { qlmanage -t -s 1024 -o "$TMP" "$1" >/dev/null 2>&1; mv "$TMP/$(basename "$1").png" "$2"; }
-render design/icon.svg "$TMP/tile.png"
+render design/icon.svg "$TMP/tile-white.png"
+swift scripts/round-tile.swift "$TMP/tile-white.png" "$TMP/tile.png"
 render design/icon-square.svg "$TMP/square.png"
 
 mkdir -p public/icons
