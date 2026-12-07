@@ -18,7 +18,7 @@ const I18N = {
     'rev.tasksDone':'Tasks done','rev.sleep':'Sleep','rev.noFocus':'no focus sessions','rev.noSleep':'log sleep in Self-care',
     'rev.try':'One thing to try','rev.days':'Day by day','rev.atRisk':'Streaks at stake today',
     'rev.noRisk':'Nothing at stake right now.','rev.riskPast':'Shown for the current week only.',
-    'rev.overdue':'{n} overdue task(s) waiting in Tasks.',
+    'rev.overdue':'{n} overdue tasks waiting in Tasks.','rev.overdue.one':'1 overdue task waiting in Tasks.',
     'rev.byHabit':'Habit by habit','rev.thisWeek':'These 7 days','rev.weekBefore':'7 days before','rev.change':'Change','rev.streak':'Streak',
     'rev.new':'New','rev.timesOf':'{n}× (goal {goal}/wk)','rev.noHabits':'No habits yet. Add one and its week shows up here.',
     'rev.sleepTitle':'Sleep and your habits','rev.after7':'After 7h+ of sleep','rev.afterShort':'After shorter nights',
@@ -41,7 +41,7 @@ const I18N = {
     'common.newHabit':'New Habit','common.newNote':'New Note','common.keepGoing':'Keep going','common.perfectDay':'Perfect day','common.today':'today',
 
     'dash.greet.morning':'Good morning','dash.greet.afternoon':'Good afternoon','dash.greet.evening':'Good evening',
-    'dash.left':'{n} habit(s) left today','dash.caughtUp':'all caught up',
+    'dash.left':'{n} habits left today','dash.left.one':'1 habit left today','dash.caughtUp':'all caught up',
     'kpi.doneToday':'Done today','kpi.bestStreak':'Best streak','kpi.avg30':'30-day average','kpi.total':'Total completions',
     'kpi.complete':'complete','kpi.consistency':'consistency','kpi.allTime':'all time','kpi.startOne':'start one today',
     'card.today':'Today’s progress','card.last7':'Last 7 days completion','card.trend30':'30-day consistency trend',
@@ -64,7 +64,7 @@ const I18N = {
     'thoughts.placeholder':'Park a thought… (press Enter)','thoughts.parkIt':'Park it',
     'thoughts.parked':'Parked','thoughts.reminders':'Reminders','thoughts.cleared':'Cleared',
 
-    'notes.title':'Notes','notes.sub':'{n} note(s) · type “/” for blocks',
+    'notes.title':'Notes','notes.sub':'{n} notes · type “/” for blocks','notes.sub.one':'1 note · type “/” for blocks',
 
     'nav.tasks':'Tasks','nav.selfcare':'Self-care','nav.focus':'Focus','dash.todayTasks':'Today’s tasks',
 
@@ -73,7 +73,7 @@ const I18N = {
     'intro.enter':'Tap to enter','intro.pre':'A world above the clouds',
     'game.rankShort':'AR','game.rankLong':'Adventure Rank','game.levelUp':'Rank Up!','game.tapToClose':'Tap anywhere to continue',
     'game.achievements':'Achievements','game.achUnlocked':'Achievement unlocked',
-    'quest.title':'Daily commissions','quest.habits':'Complete {n} habit(s)','quest.water':'Reach your water goal','quest.tasks':'Finish 2 tasks','quest.focus':'Complete a focus session',
+    'quest.title':'Daily commissions','quest.habits':'Complete {n} habits','quest.habits.one':'Complete 1 habit','quest.water':'Reach your water goal','quest.tasks':'Finish 2 tasks','quest.focus':'Complete a focus session',
     'pal.placeholder':'Search or run a command…','pal.nav':'Go to','pal.actions':'Actions','pal.noResults':'No matches found',
     'pal.newHabit':'New habit','pal.newTask':'New task','pal.newNote':'New note','pal.parkThought':'Park a thought',
     'pal.startFocus':'Start a focus session','pal.replayIntro':'Replay opening cinematic',
@@ -209,7 +209,7 @@ const I18N = {
     'thoughts.placeholder':'Gedanke parken… (Enter)','thoughts.parkIt':'Parken',
     'thoughts.parked':'Geparkt','thoughts.reminders':'Erinnerungen','thoughts.cleared':'Erledigt',
 
-    'notes.title':'Notizen','notes.sub':'{n} Notiz(en) · tippe „/“ für Blöcke',
+    'notes.title':'Notizen','notes.sub':'{n} Notizen · tippe „/“ für Blöcke','notes.sub.one':'1 Notiz · tippe „/“ für Blöcke',
 
     'nav.tasks':'Aufgaben','nav.selfcare':'Selbstfürsorge','dash.todayTasks':'Heutige Aufgaben',
     'tasks.title':'Aufgaben','tasks.sub':'Erfassen, priorisieren, dann planen.',
@@ -253,7 +253,7 @@ const I18N = {
     'common.newHabit':'नई आदत','common.newNote':'नया नोट','common.keepGoing':'जारी रखें','common.perfectDay':'उत्तम दिन','common.today':'आज',
 
     'dash.greet.morning':'सुप्रभात','dash.greet.afternoon':'नमस्कार','dash.greet.evening':'शुभ संध्या',
-    'dash.left':'आज {n} आदतें बाकी','dash.caughtUp':'सब पूरा हुआ',
+    'dash.left':'आज {n} आदतें बाकी','dash.left.one':'आज 1 आदत बाकी','dash.caughtUp':'सब पूरा हुआ',
     'kpi.doneToday':'आज पूर्ण','kpi.bestStreak':'सर्वश्रेष्ठ श्रृंखला','kpi.avg30':'30-दिन औसत','kpi.total':'कुल पूर्ण',
     'kpi.complete':'पूर्ण','kpi.consistency':'निरंतरता','kpi.allTime':'कुल','kpi.startOne':'आज शुरू करें',
     'card.today':'आज की प्रगति','card.last7':'पिछले 7 दिन','card.trend30':'30-दिन रुझान',
@@ -311,7 +311,9 @@ let LANG = 'en';
 
 function t(key, vars){
   const dict = I18N[LANG] || I18N.en;
-  let s = (dict[key] != null) ? dict[key] : (I18N.en[key] != null ? I18N.en[key] : key);
+  // n = 1 uses the key's ".one" form, from the same language as the plural
+  const pick = (d) => (vars && +vars.n === 1 && d[key + '.one'] != null) ? d[key + '.one'] : d[key];
+  let s = pick(dict) != null ? pick(dict) : (pick(I18N.en) != null ? pick(I18N.en) : key);
   if (vars) for (const k in vars) s = s.replace(new RegExp('\\{'+k+'\\}','g'), vars[k]);
   return s;
 }
