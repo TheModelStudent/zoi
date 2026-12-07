@@ -1,0 +1,70 @@
+# Runs the tests on every push, and publishes the website to GitHub Pages
+# from main, so anyone can try Zoi in a browser or install it on a phone.
+#
+# The site is the public/ folder as it is, with two changes:
+#   • zoi-mode is set to "static": no server, no sign-in; data stays on the device
+#   • every ?v= is stamped with this commit, so phones that installed Zoi pick
+#     up the new scripts instead of keeping an older copy from their cache
+name: Test and publish
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never let two deploys race; queue instead of cancelling, so the last push wins.
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  build:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build the static site
+        run: |
+          mkdir -p _site
+          cp -R public/. _site/
+          sed -i 's|<meta name="zoi-mode" content="auto" />|<meta name="zoi-mode" content="static" />|' _site/index.html
+          grep -q '<meta name="zoi-mode" content="static" />' _site/index.html
+          V="$(node -p "require('./package.json').version")-${GITHUB_SHA::7}"
+          sed -i -E "s/\?v=[^\"]+\"/?v=${V}\"/g" _site/index.html
+          grep -q "?v=${V}\"" _site/index.html
+          touch _site/.nojekyll
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
