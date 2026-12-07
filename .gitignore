@@ -19,3 +19,7 @@ data/
 # desktop build output (installers go to GitHub Releases, not the repo)
 dist/
 desktop/build/icon.iconset/
+
+# Mac app build output
+dist-mac/
+.build-mac/

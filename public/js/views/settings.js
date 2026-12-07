@@ -23,10 +23,10 @@ Views.settings = {
     host.innerHTML = `
       <div class="section-head"><div><h2>${t('set.title')}</h2><div class="sub">${t('set.subtitle')}</div></div></div>
       <div class="settings-grid">
-        <div class="card acct-card" style="grid-column:1/-1">
+        ${Api.online ? `<div class="card acct-card" style="grid-column:1/-1">
           <h4 class="card-title">${Icon.svg('user',{size:14})} ${t('auth.account')}</h4>
           ${this.accountCard()}
-        </div>
+        </div>` : ''}
 
         <div class="card">
           <h4 class="card-title">${Icon.svg('user',{size:14})} ${t('set.profile')}</h4>
@@ -99,24 +99,16 @@ Views.settings = {
           <p style="color:var(--faint);font-size:12px;margin:12px 0 0">${t('set.notifsInApp')}</p>
         </div>
 
-        <div class="card">
+        <div class="card data-card" style="grid-column:1/-1">
           <h4 class="card-title">${Icon.svg('database',{size:14})} ${t('set.data')}</h4>
-          <p style="color:var(--muted);font-size:13px;margin:0 0 14px">${t('set.dataCounts',{h:stats.habits,l:stats.logs,t:stats.thoughts,n:stats.notes})} ${
-            window.zoiDesktop ? t('set.whereMac') : (Store.cloud ? t('set.whereCloud') : t('set.whereBrowser'))}</p>
-          ${window.zoiDesktop ? `<div class="data-file">
-            <span class="df-label">${Icon.svg('folder',{size:13})} ${t('set.savedOnMac')}</span>
-            <code class="df-path" id="dfPath">…</code>
-            <span class="df-when" id="dfWhen"></span>
-            <div class="btn-row" style="margin-top:12px">
-              <button class="btn sm" id="dfReveal">${Icon.svg('search',{size:14})} ${t('set.showFinder')}</button>
-              <button class="btn sm ghost" id="dfMove">${Icon.svg('folder',{size:14})} ${t('set.changeFolder')}</button>
-            </div>
-          </div>` : ''}
+          <p class="data-counts">${t('set.dataCounts',{h:stats.habits,l:stats.logs,t:stats.thoughts,n:stats.notes})}</p>
+          <div class="data-file" id="dataPanel">${this.dataPanel()}</div>
           <div class="btn-row">
-            <button class="btn sm" id="exportBtn">${Icon.svg('download',{size:14})} ${window.zoiDesktop ? t('set.exportFile') : t('set.export')}</button>
-            <button class="btn sm" id="importBtn">${Icon.svg('upload',{size:14})} ${window.zoiDesktop ? t('set.importFile') : t('set.import')}</button>
-            <button class="btn sm danger" id="resetBtn">${Icon.svg('trash',{size:14})} ${t('set.clear')}</button>
+            <button class="btn sm primary" id="exportBtn">${Icon.svg('download',{size:14})} ${t('set.backup')}</button>
+            <button class="btn sm" id="importBtn">${Icon.svg('upload',{size:14})} ${t('set.uploadBackup')}</button>
+            <button class="btn sm danger" id="resetBtn" style="margin-left:auto">${Icon.svg('trash',{size:14})} ${t('set.clear')}</button>
           </div>
+          <p class="data-hint">${t('set.backupHint')}</p>
           <input type="file" id="importFile" accept="application/json,.json" style="display:none"/>
         </div>
 
@@ -167,31 +159,7 @@ Views.settings = {
     host.querySelector('#exportBtn').addEventListener('click', ()=>this.exportData());
     host.querySelector('#importBtn').addEventListener('click', ()=>this.importData());
     host.querySelector('#importFile').addEventListener('change', e=>this.importData(e));
-    if (window.zoiDesktop){
-      this.showDataFile(host);
-      host.querySelector('#dfReveal').addEventListener('click', ()=>zoiDesktop.reveal(Store.KEY));
-      host.querySelector('#dfMove').addEventListener('click', async ()=>{
-        const r = await zoiDesktop.chooseFolder(); if (!r) return;
-        // The folder may already hold this profile's data (e.g. another Mac
-        // saving to the same iCloud folder). Never overwrite it silently.
-        let theirs = null;
-        try { const text = zoiDesktop.readData(Store.KEY); theirs = text ? Store.parseFileDoc(text) : null; } catch(e){}
-        const done = ()=>{ this.showDataFile(host); toast(t('set.folderMoved',{dir:r.display}), 'success'); };
-        if (!theirs || JSON.stringify(Store._normalize(structuredClone(theirs.data))) === JSON.stringify(Store.data)){
-          Store._writeFile(true); return done();
-        }
-        const when = theirs.savedAt ? new Date(theirs.savedAt).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}) : '—';
-        openModal(`<div class="modal"><div class="modal-head"><h3>${t('set.folderHasData')}</h3><button class="x-btn" data-close>${Icon.svg('x',{size:16})}</button></div>
-          <div class="modal-body"><p style="margin:0;color:var(--muted)">${t('set.folderHasDataBody',{dir:escapeHtml(r.display),time:when})}</p></div>
-          <div class="modal-foot"><button class="btn ghost" id="keepMine">${t('set.keepMine')}</button><button class="btn primary" id="useTheirs">${t('set.useTheirs')}</button></div></div>`);
-        document.getElementById('useTheirs').addEventListener('click', ()=>{
-          Store.data = Store._normalize(structuredClone(theirs.data)); Store.save();
-          setLang(Store.data.settings.lang||'en'); App.applyTheme(); App.applyLang();
-          closeModal(); App.go('settings'); done();
-        });
-        document.getElementById('keepMine').addEventListener('click', ()=>{ Store._writeFile(true); closeModal(); done(); });
-      });
-    }
+    this.bindDataPanel(host);
     host.querySelector('#resetBtn').addEventListener('click', this.resetData);
     host.querySelector('#seedBtn').addEventListener('click', this.seedData);
   },
@@ -301,14 +269,66 @@ Views.settings = {
     });
   },
 
-  // Mac app: where the data file lives + when it was last written
-  async showDataFile(host){
-    try {
-      const info = await zoiDesktop.fileInfo(Store.KEY);
-      const p = host.querySelector('#dfPath'), w = host.querySelector('#dfWhen');
-      if (p) p.textContent = info.display;
-      if (w) w.textContent = info.savedAt ? t('set.lastSaved',{time:new Date(info.savedAt).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}) : '';
-    } catch(e){}
+  /* ---------------- Your data: where it lives ---------------- */
+  // What the panel says depends on where Zoi runs:
+  //   Mac app       → the data file (always on), Show in Finder / Change folder
+  //   Chrome / Edge → optional auto-save folder (pick / reconnect / change)
+  //   other browsers→ browser storage only; Backup is the way to keep a copy
+  //   with a server → synced to the account
+  dataPanel(){
+    const when = (ms)=> ms ? t('set.lastSaved',{time:new Date(ms).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}) : '';
+    const err = Disk.status && Disk.status.error ? `<span class="df-warn">${Icon.svg('alert',{size:12})} ${escapeHtml(Disk.status.error)}</span>` : '';
+    if (Store.cloud) return `<span class="df-label">${Icon.svg('database',{size:13})} ${t('set.whereCloud')}</span>`;
+    if (window.zoiDesktop) return `
+      <span class="df-label">${Icon.svg('folder',{size:13})} ${t('set.savedOnMac')}</span>
+      <code class="df-path" id="dfPath">…</code>
+      <span class="df-when" id="dfWhen"></span>${err}
+      <div class="btn-row" style="margin-top:12px">
+        <button class="btn sm" id="dfReveal">${Icon.svg('search',{size:14})} ${t('set.showFinder')}</button>
+        <button class="btn sm ghost" id="dfMove">${Icon.svg('folder',{size:14})} ${t('set.changeFolder')}</button>
+      </div>
+      <span class="df-note">${t('set.syncNote')}</span>`;
+    const storage = `<span class="df-label">${Icon.svg('database',{size:13})} ${t('set.inBrowser')}</span>
+      <span class="df-when">${Disk.persisted ? t('set.persisted') : t('set.notPersisted')}</span>`;
+    if (!FolderFile.supported()) return storage + `<span class="df-note">${t('set.noFolderApi')}</span>`;
+    if (FolderFile.dir && !FolderFile.granted) return storage + `
+      <span class="df-label" style="margin-top:10px">${Icon.svg('folder',{size:13})} ${t('set.folderPaused',{name:escapeHtml(FolderFile.dir.name)})}</span>
+      <div class="btn-row" style="margin-top:8px"><button class="btn sm primary" id="dfReconnect">${Icon.svg('refresh',{size:14})} ${t('set.reconnect')}</button>
+      <button class="btn sm ghost" id="dfMove">${t('set.changeFolder')}</button></div>`;
+    if (FolderFile.granted) return storage + `
+      <span class="df-label" style="margin-top:10px">${Icon.svg('folder',{size:13})} ${t('set.autoSaveTo')}</span>
+      <code class="df-path">${escapeHtml(FolderFile.dir.name)}/Zoi Data.json</code>
+      <span class="df-when">${when(FolderFile.savedAt)}</span>${err}
+      <div class="btn-row" style="margin-top:8px"><button class="btn sm ghost" id="dfMove">${Icon.svg('folder',{size:14})} ${t('set.changeFolder')}</button></div>
+      <span class="df-note">${t('set.syncNote')}</span>`;
+    return storage + `
+      <div class="btn-row" style="margin-top:10px"><button class="btn sm" id="dfMove">${Icon.svg('folder',{size:14})} ${t('set.chooseFolder')}</button></div>
+      <span class="df-note">${t('set.folderWhy')}</span>`;
+  },
+
+  async refreshDataPanel(){
+    const panel = document.getElementById('dataPanel'); if (!panel) return;
+    panel.innerHTML = this.dataPanel();
+    App.injectIcons(panel);
+    this.bindDataPanel(document);
+  },
+
+  bindDataPanel(host){
+    const vs = Views.settings;
+    const on = (id, fn)=>{ const b = host.querySelector('#'+id); if (b) b.onclick = fn; };
+    if (window.zoiDesktop){
+      zoiDesktop.info().then(info=>{
+        const p = document.getElementById('dfPath'), w = document.getElementById('dfWhen');
+        if (p) p.textContent = info.display;
+        if (w) w.textContent = info.savedAt ? t('set.lastSaved',{time:new Date(info.savedAt).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}) : t('set.notSavedYet');
+      }).catch(()=>{});
+      on('dfReveal', ()=>zoiDesktop.reveal());
+    }
+    on('dfMove', async ()=>{
+      try { if (await Disk.chooseFolder()){ toast(t('set.folderSet'),'success','folder'); vs.refreshDataPanel(); } }
+      catch(e){ if (e && e.name !== 'AbortError') toast(e.message || t('set.folderFailed'),'error'); }
+    });
+    on('dfReconnect', async ()=>{ if (await Disk.reconnect()) toast(t('set.folderBack'),'success','folder'); vs.refreshDataPanel(); });
   },
 
   // Export = the same file format the Mac app saves automatically

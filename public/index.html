@@ -6,6 +6,9 @@
   <title>Zoi — Step Into Your World</title>
   <meta name="description" content="Zoi — a dreamlike productivity app: habit streaks & stats, recurring tasks, a thoughts parking lot, notes, and cross-device sync — set in a world above the clouds." />
   <meta name="theme-color" content="#080d22" />
+  <!-- "auto": look for a Zoi server (accounts + sync). The GitHub Pages build
+       sets this to "static": no server, data stays on the device. -->
+  <meta name="zoi-mode" content="auto" />
   <meta property="og:title" content="Zoi — Step Into Your World" />
   <meta property="og:description" content="Habits, tasks, notes & self-care that sync across your devices — set in a world above the clouds." />
   <meta property="og:type" content="website" />
@@ -118,9 +121,6 @@
   <canvas id="confetti" class="confetti"></canvas>
   <canvas id="fxCanvas" class="fx-canvas" aria-hidden="true"></canvas>
 
-  <!-- Google Identity Services — used when the server has GOOGLE_CLIENT_ID set
-       (delivered to the client via /api/config). The official button renders only then. -->
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
 
   <!-- Scripts (plain, ordered — works over file://) -->
   <script src="js/icons.js?v=7.1.1"></script>
@@ -128,7 +128,10 @@
   <script src="js/foods.js?v=7.1.1"></script>
   <script src="js/api.js?v=7.1.1"></script>
   <script src="js/sync.js?v=7.1.1"></script>
+  <script src="js/filesync.js?v=7.1.1"></script>
   <script src="js/store.js?v=7.1.1"></script>
+  <script src="js/disk.js?v=7.1.1"></script>
+  <script src="js/reminders.js?v=7.1.1"></script>
   <script src="js/sky.js?v=7.1.1"></script>
   <script src="js/fx.js?v=7.1.1"></script>
   <script src="js/game.js?v=7.1.1"></script>

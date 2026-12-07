@@ -1,30 +1,23 @@
 /* ===========================================================
-   Zoi — Auth (cloud-first, with a local fallback)
+   Zoi — Auth (only when a server is present)
    • With a backend: email/password + real Google Sign-In, server-side
      sessions, and cross-device sync.
-   • Without a backend (static host / file://): falls back to local
-     email accounts stored in this browser.
+   • Without a backend (the website on GitHub Pages, the Mac app): no
+     sign-in at all. Zoi opens straight away and keeps everything on the
+     device, with a data file and Backup / Upload backup (see disk.js).
    Google: the client id is set on the SERVER (GOOGLE_CLIENT_ID env) and
    delivered to the page via /api/config — no client edits needed.
    =========================================================== */
 window.GOOGLE_CLIENT_ID = window.GOOGLE_CLIENT_ID || ''; // populated from /api/config at boot
 
-async function sha256(str){
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
-  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
-}
-const randHex = (n=16)=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>b.toString(16).padStart(2,'0')).join('');
 
 const Auth = {
-  USERS:'zoi.users', SESSION:'zoi.session', GUEST:'zoi.guestChosen',
+  GUEST:'zoi.guestChosen',
   mode:'signin',
   cloudUser:null,   // the server account when signed in via the backend
 
-  users(){ try{ return JSON.parse(localStorage.getItem(this.USERS)||'{}'); }catch(e){ return {}; } },
-  saveUsers(u){ localStorage.setItem(this.USERS, JSON.stringify(u)); },
   current(){
-    if (this.cloudUser) return { email:this.cloudUser.email, name:this.cloudUser.name, provider:this.cloudUser.provider };
-    const e=localStorage.getItem(this.SESSION); const u=this.users()[e]; return u?{email:u.email,name:u.name,provider:u.provider}:null;
+    return this.cloudUser ? { email:this.cloudUser.email, name:this.cloudUser.name, provider:this.cloudUser.provider } : null;
   },
 
   async start(){
@@ -43,11 +36,8 @@ const Auth = {
       if (localStorage.getItem(this.GUEST)) return App.bootApp(null); // local guest still allowed
       return this.showLogin();
     }
-    // offline / static hosting / file:// — local-only behavior
-    const sess = localStorage.getItem(this.SESSION);
-    if (sess && this.users()[sess]) App.bootApp(sess);
-    else if (localStorage.getItem(this.GUEST)) App.bootApp(null);
-    else this.showLogin();
+    // no server (website / Mac app): straight in, data stays on this device
+    return App.bootApp(null);
   },
 
   // strip a query param from the address bar without reloading
@@ -75,43 +65,12 @@ const Auth = {
     toast('Signed in'+(provider==='google'?' with Google':provider==='apple'?' with Apple':''),'success','check');
   },
 
-  async signup(name, email, password){
-    email = (email||'').trim().toLowerCase();
-    if (!email || !/^\S+@\S+\.\S+$/.test(email)) throw new Error('Enter a valid email');
-    if ((password||'').length < 4) throw new Error('Password must be at least 4 characters');
-    const users = this.users();
-    if (users[email]) throw new Error('An account with this email already exists');
-    const salt = randHex();
-    users[email] = { email, name:name||email.split('@')[0], salt, hash: await sha256(salt+password), provider:'email' };
-    this.saveUsers(users);
-    // carry current (guest) data into the new account so nothing is lost
-    const carry = structuredClone(Store.data || {});
-    localStorage.setItem(this.SESSION, email);
-    localStorage.removeItem(this.GUEST);
-    Store.setUser(email);
-    carry.settings = Object.assign({}, carry.settings, { name: users[email].name });
-    Store.data = carry; Store.save();
-  },
-
-  async signin(email, password){
-    email = (email||'').trim().toLowerCase();
-    const u = this.users()[email];
-    if (!u) throw new Error('No account found for this email');
-    if (u.provider==='email'){
-      const h = await sha256(u.salt+password);
-      if (h !== u.hash) throw new Error('Incorrect password');
-    }
-    localStorage.setItem(this.SESSION, email);
-    localStorage.removeItem(this.GUEST);
-  },
-
-  guest(){ localStorage.setItem(this.GUEST,'1'); localStorage.removeItem(this.SESSION); },
+  guest(){ localStorage.setItem(this.GUEST,'1'); },
 
   async signout(){
     try { if (Store.cloud) await Store.flushNow(); } catch(e){}
     if (this.cloudUser && Api.online){ try{ await Api.logout(); }catch(e){} }
     this.cloudUser = null; Store.goLocal();
-    localStorage.removeItem(this.SESSION);
     localStorage.removeItem(this.GUEST);
     this.showLogin();
   },
@@ -165,7 +124,7 @@ const Auth = {
           return `<div class="auth-divider"><span>or</span></div><div class="gsi-wrap" id="gsiButton"></div>`;
         })()}
         <button class="auth-guest" id="auGuest">Continue as guest →</button>
-        <p class="auth-note">${window.zoiDesktop?t('auth.noteMac'):Api.online?'🔒 Your account syncs securely across devices.':'Your data is stored locally in this browser.'}</p>
+        <p class="auth-note">🔒 Your account syncs securely across devices.</p>
       </div>`;
 
     root.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',()=>{ this.mode=b.dataset.m; this.renderLogin(); }));
@@ -177,8 +136,7 @@ const Auth = {
       try{
         const email=(root.querySelector('#auEmail').value||'').trim().toLowerCase();
         const pass=root.querySelector('#auPass').value;
-        if (Api.online){
-          // server-backed account (cross-device)
+        {
           if (signup){
             const name = root.querySelector('#auName').value.trim();
             const carry = (!this.cloudUser && Store.data) ? Store.data : undefined; // bring guest data along
@@ -190,11 +148,6 @@ const Auth = {
           }
           localStorage.removeItem(this.GUEST);
           App.bootCloud(this.cloudUser);
-        } else {
-          // local-only fallback (static hosting / file://)
-          if (signup) await this.signup(root.querySelector('#auName').value.trim(), email, pass);
-          else await this.signin(email, pass);
-          App.bootApp(email);
         }
         toast('Welcome'+(signup?' to Zoi':' back'),'success','check');
       }catch(e){ err.textContent = e.message || 'Something went wrong'; go.disabled = false; go.classList.remove('loading'); }
@@ -211,6 +164,11 @@ const Auth = {
   // render Google's official Sign-In button (real OAuth) into a container
   renderGoogleButton(container, attempt=0){
     if (!window.GOOGLE_CLIENT_ID) return;
+    if (!document.getElementById('gsiScript')){
+      const sc = document.createElement('script');
+      sc.id = 'gsiScript'; sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+      document.head.appendChild(sc);
+    }
     if (!(window.google && google.accounts && google.accounts.id)){
       if (attempt < 25) return setTimeout(()=>this.renderGoogleButton(container, attempt+1), 150);
       container.innerHTML = `<div class="auth-okmsg" style="color:var(--faint);justify-content:center">Google sign-in unavailable — use email.</div>`;

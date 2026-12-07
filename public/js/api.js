@@ -26,14 +26,22 @@ const Api = {
   },
 
   // is a backend available? (cached after first probe)
+  // No probe at all where there can't be a server: the Mac app, file://, and
+  // the GitHub Pages build (index.html carries <meta name="zoi-mode" content="static">).
+  isStatic(){
+    const m = document.querySelector('meta[name="zoi-mode"]');
+    return !!window.zoiDesktop || !/^https?:$/.test(location.protocol) || (m && m.content === 'static');
+  },
+
   async detect(){
-    if (location.protocol === 'file:') { this.online = false; return false; }
+    if (this.isStatic()) { this.online = false; return false; }
     try {
       const ctrl = new AbortController();
       const t = setTimeout(()=>ctrl.abort(), 4000);
       const res = await fetch(this.base + '/health', { signal: ctrl.signal, credentials: 'same-origin' });
       clearTimeout(t);
-      this.online = res.ok;
+      // must be Zoi's own JSON answer: a static host may return its HTML page for any path
+      this.online = res.ok && /json/.test(res.headers.get('content-type') || '') && (await res.json()).app === 'zoi';
     } catch(e){ this.online = false; }
     if (this.online){
       try {

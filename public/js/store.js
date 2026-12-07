@@ -54,17 +54,14 @@ const Store = {
   },
 
   load(){
-    let local = null, localAt = 0;
-    try {
-      const raw = localStorage.getItem(this.KEY);
-      local = raw ? JSON.parse(raw) : null;
-      localAt = Number(localStorage.getItem(this.KEY + '::savedAt')) || 0;
-    } catch(e){ local = null; }
-    // Mac app: the data file is the durable copy; use whichever is newer
-    const file = this._readFile();
-    const useFile = file && (!local || file.savedAt > localAt);
-    this.data = this._normalize(useFile ? file.data : (local || structuredClone(DEFAULTS)));
-    if (window.zoiDesktop && local && !file) this._writeFile(true);   // first run: create the file
+    let local = null;
+    try { const raw = localStorage.getItem(this.KEY); local = raw ? JSON.parse(raw) : null; } catch(e){ local = null; }
+    // Mac app with empty browser storage (first launch, or it was cleared):
+    // start from the data file so the first screen already shows your data
+    if (!local && window.zoiDesktop && zoiDesktop.bootFile){
+      try { local = FileSync.parseFile(zoiDesktop.bootFile).data; } catch(e){}
+    }
+    this.data = this._normalize(local || structuredClone(DEFAULTS));
     return this.data;
   },
   save(){
@@ -72,42 +69,16 @@ const Store = {
     if (this.cloud) this._schedulePush();
   },
 
-  // ---- persistence on this device: browser storage + (Mac app) a data file ----
-  _persistLocal(){
-    try {
-      localStorage.setItem(this.KEY, JSON.stringify(this.data));
-      localStorage.setItem(this.KEY + '::savedAt', String(Date.now()));
-    } catch(e){ toast('Could not save (storage full?)', 'error'); }
-    if (window.zoiDesktop){ clearTimeout(this._fileTimer); this._fileTimer = setTimeout(() => this._writeFile(), 300); }
+  // the working copy lives in browser storage; Disk mirrors it to the data file
+  _persistLocal(fromDisk){
+    try { localStorage.setItem(this.KEY, JSON.stringify(this.data)); }
+    catch(e){ toast('Could not save (storage full?)', 'error'); }
+    if (!fromDisk && window.Disk && !this.cloud) Disk.schedule();
+    if (window.Reminders) Reminders.schedule();
   },
-  // the file format — also what Export writes and Import reads
-  fileDoc(){
-    return JSON.stringify({ app: 'zoi', format: 1, savedAt: Date.now(),
-      profile: this.KEY === this.BASE ? null : this.KEY.split('::')[1], data: this.data }, null, 2);
-  },
-  // accepts a Zoi data file / export, or a bare data object from older versions
-  parseFileDoc(text){
-    const o = JSON.parse(text);
-    const data = o && o.app === 'zoi' && o.data ? o.data : o;
-    if (!data || typeof data !== 'object' || Array.isArray(data) || !('habits' in data || 'tasks' in data || 'settings' in data))
-      throw new Error('This file is not a Zoi backup');
-    return { data, savedAt: Number(o && o.savedAt) || 0 };
-  },
-  _readFile(){
-    if (!window.zoiDesktop) return null;
-    try { const text = zoiDesktop.readData(this.KEY); return text ? this.parseFileDoc(text) : null; }
-    catch(e){ return null; }
-  },
-  _writeFile(sync){
-    if (!window.zoiDesktop) return;
-    clearTimeout(this._fileTimer); this._fileTimer = null;
-    const done = (r) => {
-      if (r && r.ok){ this._fileError = false; return; }
-      if (!this._fileError){ this._fileError = true; toast('Couldn’t write your data file — your data is still saved inside Zoi', 'warn'); }
-    };
-    try { if (sync) done(zoiDesktop.writeDataSync(this.KEY, this.fileDoc())); else zoiDesktop.writeData(this.KEY, this.fileDoc()).then(done, done); }
-    catch(e){ done(null); }
-  },
+  // the file format: also what Backup writes and Upload backup reads
+  fileDoc(){ return FileSync.fileText(this.data, window.Disk ? Disk.deviceId() : null); },
+  parseFileDoc(text){ return FileSync.parseFile(text); },
 
   // ---- cloud sync ----------------------------------------------------
   // Versioned, merge-on-conflict sync. Every write carries the server
@@ -124,7 +95,7 @@ const Store = {
   _metaKey(){ return this.KEY + '::sync'; },
   _readMeta(){ try { return JSON.parse(localStorage.getItem(this._metaKey()) || 'null'); } catch(e){ return null; } },
   _writeMeta(){ try { localStorage.setItem(this._metaKey(), JSON.stringify({ serverAt: this._serverAt, base: this._base })); } catch(e){} },
-  _mirror(){ this._persistLocal(); },
+  _mirror(){ this._persistLocal(true); },
 
   // signed in and the server answered: adopt its document, folding in any
   // edits this device made offline that never reached the server
@@ -239,9 +210,9 @@ const Store = {
 
   // flush pending changes immediately (e.g. before unload / quit / sign-out)
   flushNow(){
-    if (this._fileTimer){ this._writeFile(true); this._fileTimer = null; }
-    if (this.cloud){ clearTimeout(this._pushTimer); return this._push(); }
-    return Promise.resolve();
+    const file = window.Disk ? Disk.flush() : Promise.resolve();
+    if (this.cloud){ clearTimeout(this._pushTimer); return Promise.all([file, this._push()]); }
+    return file;
   },
 
   // ---- habits ----

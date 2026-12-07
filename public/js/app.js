@@ -20,10 +20,10 @@ const App = {
     // flush pending cloud writes when the tab is hidden / closed
     document.addEventListener('visibilitychange', ()=>{
       if (document.visibilityState==='hidden') Store.flushNow();
-      else Store.pull();                       // catch up on edits from other devices
+      else { Store.pull(); if (window.Disk) Disk.sync('focus'); }   // catch up on edits from other devices
     });
     window.addEventListener('pagehide', ()=>Store.flushNow());
-    window.addEventListener('focus', ()=>Store.pull());
+    window.addEventListener('focus', ()=>{ Store.pull(); if (window.Disk) Disk.sync('focus'); });
     window.addEventListener('online', ()=>Store.flushNow());
     setInterval(()=>{ if (document.visibilityState==='visible') Store.pull(); }, 45000);
     Auth.start();                                // boots the app (session / guest / cloud) or shows login
@@ -43,6 +43,8 @@ const App = {
     this.updateUserChip();
     Intro.maybePlay();
     this.go('dashboard');
+    Disk.init().catch(()=>{});            // mirror to the data file / folder, merge other devices' changes
+    if (window.Reminders) Reminders.schedule();
   },
 
   // start the app for a signed-in server account — CLOUD mode (cross-device sync)
@@ -69,7 +71,8 @@ const App = {
 
   updateUserChip(){
     const u = Auth.current();
-    const name = u ? (u.name || u.email) : 'Guest';
+    const local = Store.data && Store.data.settings && Store.data.settings.name;
+    const name = u ? (u.name || u.email) : (local && local !== 'there' ? local : 'Zoi');
     const nm=document.getElementById('userName'), av=document.getElementById('userAv'), act=document.getElementById('userAct');
     if (nm) nm.textContent = name;
     if (av) av.textContent = (name||'G').trim().charAt(0).toUpperCase();
@@ -78,7 +81,7 @@ const App = {
         const s = Store.syncState;
         act.textContent = s==='saving'?'Saving…' : s==='error'?'Offline — retrying' : 'Synced ✓';
       } else {
-        act.textContent = u ? t('auth.account') : t('auth.signin');
+        act.textContent = u ? t('auth.account') : (Api.online ? t('auth.signin') : t('auth.onDevice'));
       }
     }
   },
@@ -279,10 +282,16 @@ const App = {
   /* ---------------- Notifications & reminders ---------------- */
   updateNotifBtn(){
     const btn = document.getElementById('notifBtn');
-    if (typeof Notification!=='undefined' && Notification.permission==='granted') btn.classList.add('on');
-    else btn.classList.remove('on');
+    const on = window.zoiDesktop || (typeof Notification!=='undefined' && Notification.permission==='granted');
+    btn.classList.toggle('on', !!on);
   },
   async maybeRequestNotif(explicit=false){
+    if (window.zoiDesktop){
+      const r = await zoiDesktop.notifyRequest().catch(()=>'error');
+      if (r === 'granted') toast(t('rem.onSystem'), 'success', 'bell');
+      else if (explicit) toast(t('rem.onPanel'), 'success', 'bell');
+      this.updateNotifBtn(); return true;
+    }
     if (typeof Notification==='undefined'){ if(explicit) toast('Notifications not supported here','warn'); return false; }
     if (Notification.permission==='granted'){ if(explicit) toast('Reminders are on 🔔','success'); this.updateNotifBtn(); return true; }
     if (Notification.permission==='denied'){ if(explicit) toast('Notifications blocked in browser settings','warn'); return false; }
@@ -295,6 +304,8 @@ const App = {
   },
 
   notify(title, body){
+    // the Mac app delivers reminders itself (banner + sound), even with the window closed
+    if (window.zoiDesktop) return;
     // in-app toast always
     toast(`${title} — ${body}`, 'warn', 'bell');
     if (typeof Notification!=='undefined' && Notification.permission==='granted'){
@@ -330,6 +341,7 @@ const App = {
     };
     check();
     setInterval(check, 30000); // every 30s
+    setInterval(()=>{ if (window.Reminders) Reminders.schedule(); }, 60 * 60 * 1000);   // roll the 7-day window forward
   }
 };
 window.App = App;

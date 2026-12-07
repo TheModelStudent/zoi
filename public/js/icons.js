@@ -87,6 +87,8 @@ const ICONS = {
   heartPulse: "<path d='M20.8 5.6a5.5 5.5 0 0 0-7.8 0L12 6.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1L12 21l7.7-7.6 1.1-1a5.5 5.5 0 0 0 0-7.8z'/><path d='M3.5 12h4l1.5-3 2 5 1.5-2h4'/>",
 
   // ---- tasks / recurrence / productivity ----
+  refresh: "<polyline points='23 4 23 10 17 10'/><polyline points='1 20 1 14 7 14'/><path d='M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15'/>",
+  chart: "<line x1='4' y1='20' x2='20' y2='20'/><rect x='6' y='11' width='3' height='7' rx='1'/><rect x='11' y='6' width='3' height='12' rx='1'/><rect x='16' y='13' width='3' height='5' rx='1'/>",
   repeat: "<polyline points='17 1 21 5 17 9'/><path d='M3 11V9a4 4 0 0 1 4-4h14'/><polyline points='7 23 3 19 7 15'/><path d='M21 13v2a4 4 0 0 1-4 4H3'/>",
   infinity: "<path d='M12 12c-2-2.67-4-4-6-4a4 4 0 1 0 0 8c2 0 4-1.33 6-4Zm0 0c2 2.67 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.33-6 4Z'/>",
   listChecks: "<path d='m3 17 2 2 4-4'/><path d='m3 7 2 2 4-4'/><path d='M13 6h8'/><path d='M13 12h8'/><path d='M13 18h8'/>",
