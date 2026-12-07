@@ -58,7 +58,7 @@ Zoi paints its background live and picks the scene from the time on your device,
   </tr>
 </table>
 
-The weather comes from the date. Reloading keeps the same sky, and tomorrow afternoon might be clear where today's was rainy. When the hour changes, the sky fades into the next scene, and the glows and button colours in the app shift with it. In the shots above, the New Habit button is orange at sunrise and sunset and blue the rest of the time. If you have a favourite, you can pin it in Settings under **Skyworld**.
+The weather comes from the date. Reloading keeps the same sky, and tomorrow afternoon might be clear where today's was rainy. When the hour changes, the sky fades into the next scene, and the glows and button colours in the app shift with it. In the shots above, the New Habit button is orange at sunrise and sunset and a shade of blue the rest of the time. If you have a favourite, you can pin it in Settings under **Skyworld**.
 
 ### The opening film
 
@@ -147,7 +147,7 @@ You can also change the accent colour, switch sound effects on or off, and turn 
 Whatever you put into Zoi is saved on the device you're using, and nothing is sent anywhere. Backup and Upload backup are how you carry it to another device:
 
 ```mermaid
-flowchart LR
+flowchart TD
     mac["Zoi on your Mac"] -->|"saves after every change"| file["Zoi Data.json<br>in Documents/Zoi"]
     web["Zoi in a browser<br>or on your phone"] -->|"saves after every change"| store["that browser's storage"]
     file -->|"Backup"| backup["Zoi Backup 2026-12-07.json"]
