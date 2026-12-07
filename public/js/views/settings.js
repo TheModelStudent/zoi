@@ -38,9 +38,6 @@ Views.settings = {
 
         <div class="card">
           <h4 class="card-title">${Icon.svg('palette',{size:14})} ${t('set.appearance')}</h4>
-          <label class="field"><span>${t('set.theme')}</span>
-            <div class="seg" id="themeSeg"><button data-th="auto" class="${s.theme==='auto'?'sel':''}">${Icon.svg('sunrise',{size:14})} ${t('set.themeAuto')}</button><button data-th="dark" class="${s.theme!=='light'&&s.theme!=='auto'?'sel':''}">${Icon.svg('moon',{size:14})} ${t('set.dark')}</button><button data-th="light" class="${s.theme==='light'?'sel':''}">${Icon.svg('sun',{size:14})} ${t('set.light')}</button></div>
-          </label>
           <label class="field"><span>${t('set.sky')}</span>
             <div class="sky-pick" id="skyPick">
               ${Sky.ORDER.map(k=>`<button class="chip ${(s.sky||'auto')===k?'active':''}" data-sky="${k}">${t('sky.'+k)}</button>`).join('')}
@@ -137,7 +134,6 @@ Views.settings = {
     host.querySelector('#setName').addEventListener('input', e=>{ s.name=e.target.value; Store.save(); App.updateUserChip&&App.updateUserChip(); });
     host.querySelector('#weekSeg').addEventListener('click', e=>{ const b=e.target.closest('[data-w]'); if(!b)return; s.weekStart=+b.dataset.w; Store.save(); host.querySelectorAll('#weekSeg button').forEach(x=>x.classList.toggle('sel',x===b)); });
 
-    host.querySelector('#themeSeg').addEventListener('click', e=>{ const b=e.target.closest('[data-th]'); if(!b)return; s.theme=b.dataset.th; Store.save(); App.applyTheme(); App.go('settings'); });
     host.querySelector('#skyPick').addEventListener('click', e=>{
       const b=e.target.closest('[data-sky]'); if(!b)return;
       s.sky=b.dataset.sky; Store.save(); App.applyTheme();

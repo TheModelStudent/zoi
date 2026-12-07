@@ -670,7 +670,6 @@ body.anim-off *,body.anim-off *::before,body.anim-off *::after{
 .glass-pct{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:5;text-shadow:0 1px 8px rgba(0,0,0,.5);pointer-events:none}
 .glass-pct .gp-num{font-family:var(--font-num);font-size:34px;font-weight:700;color:#fff}
 .glass-pct .gp-ml{font-size:12px;color:rgba(255,255,255,.85);font-weight:600;margin-top:2px;font-family:var(--font-mono)}
-body.light .glass-pct .gp-num,body.light .glass-pct .gp-ml{color:#fff}
 .glass.full{animation:glassPop .5s cubic-bezier(.3,1.3,.5,1)}
 @keyframes glassPop{0%{transform:scale(1)}40%{transform:scale(1.05)}100%{transform:scale(1)}}
 .water-status{font-weight:500;font-size:12px;color:var(--muted);font-family:var(--font-mono);letter-spacing:.08em;text-transform:uppercase}
@@ -711,47 +710,6 @@ body.light .glass-pct .gp-num,body.light .glass-pct .gp-ml{color:#fff}
 .mini-bar.cal>i{background:linear-gradient(90deg,#ff7849,#ffb45c)}
 .quick-water{display:flex;gap:8px;margin-top:4px}
 
-/* ============== Light theme — DAYLIGHT SKY ============== */
-body.light{
-  --bg:#e9f1fb; --bg-2:#dde9f7; --surface:#fafcff; --surface-2:#eef4fc; --surface-3:#dfe9f6;
-  --glass:rgba(250,252,255,.72);
-  --border:rgba(50,90,160,.14); --border-strong:rgba(50,90,160,.28);
-  --text:#1a2233; --muted:#5b6a85; --faint:#93a2bd;
-  --accent-2:#2f5fe0;
-  --shadow:0 26px 66px -30px rgba(50,80,140,.30); --shadow-sm:0 10px 30px -14px rgba(50,80,140,.20);
-  --topbar-bg:rgba(233,241,251,.6);
-}
-body.light{
-  background:
-    radial-gradient(1300px 850px at 80% -18%, rgba(255,255,255,.8), transparent 58%),
-    radial-gradient(1100px 700px at -8% 20%, rgba(150,200,255,.30), transparent 60%),
-    radial-gradient(140% 55% at 50% 110%, rgba(255,255,255,.85), transparent 66%),
-    linear-gradient(180deg, #bcd8f5 0%, #d3e5f8 46%, #e8f1fb 100%);
-}
-body.light .sidebar{background:linear-gradient(180deg, rgba(120,170,240,.05), transparent 30%), rgba(250,252,255,.55)}
-body.light .brand-mark{border-color:rgba(60,120,210,.5);
-  box-shadow:0 0 24px -8px rgba(60,120,210,.55), inset 0 0 10px rgba(160,200,255,.15)}
-body.light .brand-name{color:#1a2233;text-shadow:none}
-body.light .topbar{background:var(--topbar-bg)}
-body.light .topbar-title,body.light .section-head h2,body.light .detail-head h2,body.light .modal-head h3{color:#1a2233;text-shadow:none}
-body.light .nav-item.active{color:var(--text)}
-body.light .card{background:linear-gradient(168deg, rgba(255,255,255,.6), transparent 42%), var(--glass);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.8), var(--shadow-sm)}
-body.light .modal{background:linear-gradient(170deg, rgba(255,255,255,.7), transparent 40%), rgba(251,252,254,.94)}
-body.light .toast{background:rgba(251,252,254,.94)}
-body.light .slash-menu{background:rgba(251,252,254,.95)}
-body.light .input,body.light .select,body.light textarea.input,
-body.light .day-pick button,body.light .seg,body.light .icon-pick button,body.light .counter{background:rgba(255,255,255,.65)}
-body.light .vignette{background:radial-gradient(120% 100% at 50% 42%, transparent 66%, rgba(90,130,190,.14) 100%)}
-body.light .grain{opacity:.03}
-body.light .lot{background:repeating-linear-gradient(90deg,transparent,transparent 48px,rgba(20,32,48,.03) 48px,rgba(20,32,48,.03) 49px),rgba(233,237,242,.5)}
-body.light .note-body mark{color:#14181e}
-body.light ::-webkit-scrollbar-thumb{background:rgba(20,32,48,.22);background-clip:content-box}
-body.light .glass{background:linear-gradient(180deg,#e7ecf2,#f2f5f9)}
-body.light .note-toolbar{background:rgba(233,237,242,.5)}
-body.light .search{border-bottom-color:rgba(20,32,48,.3)}
-body.light .water-btn,body.light .food-card,body.light .food-row,body.light .today-row{background:rgba(255,255,255,.5)}
-body.light .glass-pct{text-shadow:0 1px 6px rgba(20,40,70,.45)}
 
 /* topbar var (dark default) */
 .topbar{background:var(--topbar-bg,rgba(4,6,9,.4))}
@@ -863,18 +821,11 @@ body.light .glass-pct{text-shadow:0 1px 6px rgba(20,40,70,.45)}
   box-shadow:var(--shadow), 0 0 60px -20px rgba(124,186,255,.10);animation:pop .4s cubic-bezier(.2,.9,.3,1.1);position:relative}
 .auth-card::before{content:'';position:absolute;left:10%;right:10%;top:0;height:1px;pointer-events:none;
   background:linear-gradient(90deg,transparent,rgba(200,225,255,.6),transparent)}
-body.light .auth-card{background:linear-gradient(170deg,rgba(255,255,255,.7),transparent 40%),rgba(251,252,254,.92)}
-body.light #authRoot{background:
-  radial-gradient(1100px 700px at 80% -12%,rgba(120,170,255,.25),transparent 60%),
-  radial-gradient(800px 560px at -6% 110%,rgba(160,210,255,.2),transparent 60%),
-  linear-gradient(180deg,#f6f8fa,#eceff4)}
 .auth-brand{display:flex;align-items:center;gap:15px;margin-bottom:24px}
 .auth-brand .brand-mark{width:44px;height:44px;font-size:26px;border-radius:7px}
 .auth-title{font-family:var(--font-display);font-weight:400;font-size:26px;letter-spacing:.16em;color:#f2f7ff;text-shadow:0 0 20px var(--glow)}
-body.light .auth-title{color:#1a2233;text-shadow:none}
 .auth-sub{font-size:9px;color:var(--faint);letter-spacing:.26em;text-transform:uppercase;margin-top:4px}
 .auth-tabs{display:flex;background:rgba(4,6,9,.5);border:1px solid var(--border);border-radius:var(--radius-sm);padding:3px;gap:3px;margin-bottom:20px}
-body.light .auth-tabs{background:rgba(255,255,255,.55)}
 .auth-tabs button{flex:1;padding:9px;border:none;background:transparent;color:var(--muted);border-radius:3px;font-weight:600;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;cursor:pointer;transition:.18s}
 .auth-tabs button.sel{background:var(--cta-grad);color:#04121f}
 .auth-inp{position:relative;display:flex;align-items:center}
@@ -1002,7 +953,6 @@ body.light .auth-tabs{background:rgba(255,255,255,.55)}
 .auth-apple{width:100%;padding:11px;display:flex;align-items:center;justify-content:center;gap:10px;background:#000;color:#fff;border:1px solid #222;margin-top:10px}
 .auth-apple svg{flex:0 0 auto}
 .auth-apple:hover{background:#111;color:#fff;border-color:#333}
-body.light .auth-apple{background:#000;color:#fff}
 
 /* ---- extra animations ---- */
 @keyframes slideUpFade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -1230,7 +1180,6 @@ body.light .auth-apple{background:#000;color:#fff}
   background:linear-gradient(180deg,rgba(255,255,255,.03),transparent 40%),rgba(11,15,21,.92);backdrop-filter:blur(24px) saturate(1.3);
   border:1px solid var(--border-strong);box-shadow:0 44px 100px -32px rgba(0,0,0,.95), 0 0 0 1px rgba(143,212,255,.06);
   animation:palettePop .22s cubic-bezier(.2,.9,.3,1.1) both;transition:.16s}
-body.light .pal-box{background:linear-gradient(180deg,rgba(255,255,255,.6),transparent 40%),rgba(251,252,254,.96)}
 @keyframes palettePop{0%{opacity:0;transform:scale(.96) translateY(-12px)}100%{opacity:1;transform:none}}
 .pal-input-row{display:flex;align-items:center;gap:12px;padding:17px 19px;border-bottom:1px solid var(--border);color:var(--accent)}
 .pal-input-row input{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-size:15.5px;font-family:inherit}

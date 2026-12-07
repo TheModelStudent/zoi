@@ -23,8 +23,6 @@ const Palette = {
       { ico:'pencil',   label:t('pal.newNote'),    group:t('pal.actions'), run:()=>{ App.go('notes'); const b=document.getElementById('newNote'); if(b) b.click(); } },
       { ico:'parking',  label:t('pal.parkThought'),group:t('pal.actions'), run:()=>{ App.go('thoughts'); const i=document.getElementById('thoughtInput'); if(i) i.focus(); } },
       { ico:'timer',    label:t('pal.startFocus'), group:t('pal.actions'), run:()=>{ App.go('focus'); Focus.start(); } },
-      { ico:Store.data.settings.theme==='light'?'moon':'sun', label:t('pal.toggleTheme'), group:t('pal.actions'),
-        run:()=>{ const s=Store.data.settings; s.theme = s.theme==='light'?'dark':'light'; Store.save(); App.applyTheme(); } },
       { ico:'film',     label:t('pal.replayIntro'), group:t('pal.actions'), run:()=>Intro.play() }
     ];
     const skies = Sky.ORDER.map(k=>({

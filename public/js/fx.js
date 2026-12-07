@@ -99,12 +99,10 @@ const FX = {
       const ctx = this._moteCtx;
       ctx.clearRect(0, 0, cv.width, cv.height);
       if (!off){
-        const light = document.body.classList.contains('light');
-        const dim = light ? .3 : 1;
         // starfield
         for (const st of this._stars){
           st.tw += st.twv;
-          const a = (Math.sin(st.tw) * .45 + .55) * st.a * dim;
+          const a = (Math.sin(st.tw) * .45 + .55) * st.a;
           ctx.globalAlpha = a;
           ctx.fillStyle = '#dfe9ff';
           ctx.beginPath(); ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2); ctx.fill();
@@ -131,12 +129,12 @@ const FX = {
           const k = 1 - w.life / w.max;
           const tx = w.x - w.vx * 10, ty = w.y - w.vy * 10;
           const gr = ctx.createLinearGradient(w.x, w.y, tx, ty);
-          gr.addColorStop(0, `rgba(220,236,255,${.85 * k * dim})`);
+          gr.addColorStop(0, `rgba(220,236,255,${.85 * k})`);
           gr.addColorStop(1, 'rgba(220,236,255,0)');
           ctx.globalAlpha = 1;
           ctx.strokeStyle = gr; ctx.lineWidth = 1.3;
           ctx.beginPath(); ctx.moveTo(w.x, w.y); ctx.lineTo(tx, ty); ctx.stroke();
-          ctx.globalAlpha = .9 * k * dim;
+          ctx.globalAlpha = .9 * k;
           ctx.fillStyle = '#f2f8ff';
           ctx.beginPath(); ctx.arc(w.x, w.y, 1.5, 0, Math.PI * 2); ctx.fill();
         }
@@ -144,7 +142,7 @@ const FX = {
         for (const m of this._motes){
           m.y -= m.v; m.x += Math.sin((m.y + m.seed) / 90) * .3; m.tw += m.twv;
           if (m.y < -20) Object.assign(m, this._newMote(false));
-          const a = (Math.sin(m.tw) * .5 + .5) * m.a * dim;
+          const a = (Math.sin(m.tw) * .5 + .5) * m.a;
           const g = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.r * 4);
           g.addColorStop(0, `rgba(207,228,255,${a})`);
           g.addColorStop(.5, `rgba(170,205,255,${a * .4})`);

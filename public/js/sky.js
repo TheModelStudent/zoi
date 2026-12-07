@@ -23,7 +23,7 @@ const Sky = {
       cloudHi:[255,226,196], cloudLo:[186,120,124], cloudA:.88,
       towerFill:[26,20,42], towerLit:[255,182,126], winGlow:.5,
       rain:0, snow:0, petals:1, fire:0, glint:.3, birds:.6,
-      ui:{ tod:'dawn', daylight:false, theme:'#140f26',
+      ui:{ tod:'dawn', theme:'#140f26',
            glow:'rgba(255,178,122,.5)', glowSoft:'rgba(255,170,120,.34)',
            accent:'#ffbd91', accent2:'#ff7d55', ctaA:'#ffe9d2', ctaB:'#ffab7c' }
     },
@@ -37,7 +37,7 @@ const Sky = {
       cloudHi:[255,255,255], cloudLo:[168,198,238], cloudA:.95,
       towerFill:[70,102,164], towerLit:[240,250,255], winGlow:0,
       rain:0, snow:0, petals:0, fire:0, glint:.8, birds:1,
-      ui:{ tod:'day', daylight:false, theme:'#123a86',
+      ui:{ tod:'day', theme:'#123a86',
            glow:'rgba(130,180,255,.45)', glowSoft:'rgba(130,180,255,.3)',
            accent:'#5fb2ff', accent2:'#2f6fe0', ctaA:'#dff0ff', ctaB:'#79bcff' }
     },
@@ -51,7 +51,7 @@ const Sky = {
       cloudHi:[206,220,234], cloudLo:[92,110,134], cloudA:1,
       towerFill:[30,40,60], towerLit:[168,192,220], winGlow:.45,
       rain:1, snow:0, petals:0, fire:0, glint:0, birds:0,
-      ui:{ tod:'rain', daylight:false, theme:'#161e30',
+      ui:{ tod:'rain', theme:'#161e30',
            glow:'rgba(168,200,230,.4)', glowSoft:'rgba(168,200,230,.28)',
            accent:'#9cc6ee', accent2:'#5b87c9', ctaA:'#e2eefa', ctaB:'#9cc2e6' }
     },
@@ -65,7 +65,7 @@ const Sky = {
       cloudHi:[255,214,176], cloudLo:[166,96,110], cloudA:.9,
       towerFill:[28,20,42], towerLit:[255,196,138], winGlow:.75,
       rain:0, snow:0, petals:0, fire:.3, glint:.4, birds:.4,
-      ui:{ tod:'dusk', daylight:false, theme:'#1c1030',
+      ui:{ tod:'dusk', theme:'#1c1030',
            glow:'rgba(255,170,110,.5)', glowSoft:'rgba(255,164,110,.34)',
            accent:'#ffb489', accent2:'#ff8a5c', ctaA:'#ffe6cd', ctaB:'#ffb184' }
     },
@@ -79,7 +79,7 @@ const Sky = {
       cloudHi:[224,232,246], cloudLo:[118,132,168], cloudA:.95,
       towerFill:[24,32,62], towerLit:[186,206,240], winGlow:.65,
       rain:0, snow:1, petals:0, fire:0, glint:.2, birds:0,
-      ui:{ tod:'snow', daylight:false, theme:'#1a2450',
+      ui:{ tod:'snow', theme:'#1a2450',
            glow:'rgba(190,212,255,.5)', glowSoft:'rgba(190,212,255,.32)',
            accent:'#bcd4f7', accent2:'#7c9ede', ctaA:'#eef4ff', ctaB:'#b7cdf2' }
     },
@@ -93,7 +93,7 @@ const Sky = {
       cloudHi:[178,206,255], cloudLo:[70,96,160], cloudA:.55,
       towerFill:[11,17,48], towerLit:[130,170,240], winGlow:.8,
       rain:0, snow:0, petals:0, fire:1, glint:0, birds:0,
-      ui:{ tod:'night', daylight:false, theme:'#080d22',
+      ui:{ tod:'night', theme:'#080d22',
            glow:'rgba(150,200,255,.5)', glowSoft:'rgba(150,200,255,.35)',
            accent:'#8fd4ff', accent2:'#4d7cff', ctaA:'#d9f1ff', ctaB:'#7cbaff' }
     }
@@ -139,7 +139,7 @@ const Sky = {
     const name = this.resolveScene();
     if (name !== this._sceneName){
       this.setScene(name);
-      if (window.App) App.applyTheme();          // 'auto' theme follows daylight
+      if (window.App) App.applyTheme();          // re-tint the UI for the new scene
     }
   },
 
@@ -175,11 +175,6 @@ const Sky = {
     let acc = 0;
     for (const [name, w] of options){ acc += w; if (x < acc) return name; }
     return base;
-  },
-
-  isDaylight(){
-    const p = this._to || (this.SCENES[this._sceneName] || this.SCENES.night);
-    return !!p.ui.daylight;
   },
 
   /* full target palette + name, for the intro film */

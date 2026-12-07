@@ -76,7 +76,7 @@ const I18N = {
     'quest.title':'Daily commissions','quest.habits':'Complete {n} habit(s)','quest.water':'Reach your water goal','quest.tasks':'Finish 2 tasks','quest.focus':'Complete a focus session',
     'pal.placeholder':'Search or run a command…','pal.nav':'Go to','pal.actions':'Actions','pal.noResults':'No matches found',
     'pal.newHabit':'New habit','pal.newTask':'New task','pal.newNote':'New note','pal.parkThought':'Park a thought',
-    'pal.startFocus':'Start a focus session','pal.toggleTheme':'Toggle light / dark theme','pal.replayIntro':'Replay opening cinematic',
+    'pal.startFocus':'Start a focus session','pal.replayIntro':'Replay opening cinematic',
     'focus.title':'Focus','focus.sub':'Deep work sessions with a built-in break rhythm.',
     'focus.focusing':'Focusing','focus.break':'Break','focus.start':'Start','focus.pause':'Pause','focus.resume':'Resume','focus.reset':'Reset',
     'focus.stats':'Your sessions','focus.today':'sessions today','focus.minToday':'minutes today','focus.allSessions':'total sessions','focus.hoursTotal':'hours overall',
@@ -84,7 +84,6 @@ const I18N = {
     'focus.perSession':'per session','focus.doneTitle':'Focus complete','focus.doneBody':'{n} focused minutes — take your break.',
     'focus.breakOverTitle':'Break over','focus.breakOverBody':'Ready for the next round?',
     'set.sound':'Sound effects','set.soundSub':'Chimes on completions & rank-ups','set.intro':'Opening cinematic','set.introSub':'Plays once per session on launch','set.replayIntro':'Replay cinematic',
-    'set.themeAuto':'Auto',
     'set.dataCounts':'{h} habits · {l} logs · {t} thoughts · {n} notes.',
     'set.whereCloud':'Synced to your account and mirrored on this device.',
     'set.savedOnMac':'Your data file','set.showFinder':'Show in Finder','set.changeFolder':'Change folder…',
@@ -146,7 +145,7 @@ const I18N = {
 
     'set.title':'Settings','set.subtitle':'Personalize Zoi and manage your data',
     'set.profile':'Profile','set.yourName':'Your name','set.namePh':'What should we call you?','set.weekStart':'Week starts on','set.sunday':'Sunday','set.monday':'Monday',
-    'set.appearance':'Appearance','set.theme':'Theme','set.dark':'Dark','set.light':'Light','set.language':'Language',
+    'set.appearance':'Appearance','set.language':'Language',
     'set.accent':'Accent theme','set.accentNote':'The color that flows through Zoi.',
     'set.experience':'Experience','set.motion':'Motion & animations','set.motionSub':'Entrance, chart & hover motion','set.ambient':'Ambient background','set.ambientSub':'Aurora glow & film grain',
     'set.goals':'Daily goals','set.waterGoal':'Water goal (ml)','set.calorieGoal':'Calorie goal (kcal)','set.proteinGoal':'Protein goal (g)',
@@ -174,7 +173,6 @@ const I18N = {
     'rev.byHabit':'Gewohnheit für Gewohnheit','rev.thisWeek':'Diese 7 Tage','rev.weekBefore':'7 Tage davor','rev.change':'Änderung','rev.streak':'Serie',
     'rev.new':'Neu','rev.timesOf':'{n}× (Ziel {goal}/Wo.)','rev.sleepTitle':'Schlaf und Gewohnheiten',
     'intro.pre':'Eine Welt über den Wolken',
-    'set.themeAuto':'Auto',
     'set.sky':'Himmelswelt','set.skySub':'Der lebendige Himmel folgt deiner Uhr — Sonnenaufgang am Morgen, Regen am Nachmittag, Sonnenuntergänge, gelegentlich Schneefall und Mondnächte. Oder wähle deine Lieblingsszene.',
     'nav.thoughtsShort':'Gedanken',
     'sky.auto':'Meine Uhr','sky.dawn':'Sonnenaufgang','sky.day':'Klarer Tag','sky.rain':'Regen','sky.dusk':'Sonnenuntergang','sky.snow':'Schneefall','sky.night':'Nacht',
@@ -228,7 +226,7 @@ const I18N = {
 
     'set.title':'Einstellungen','set.subtitle':'Passe Zoi an und verwalte deine Daten',
     'set.profile':'Profil','set.yourName':'Dein Name','set.namePh':'Wie sollen wir dich nennen?','set.weekStart':'Woche beginnt am','set.sunday':'Sonntag','set.monday':'Montag',
-    'set.appearance':'Erscheinungsbild','set.theme':'Design','set.dark':'Dunkel','set.light':'Hell','set.language':'Sprache',
+    'set.appearance':'Erscheinungsbild','set.language':'Sprache',
     'set.accent':'Akzentfarbe','set.accentNote':'Die Farbe, die durch Zoi fließt.',
     'set.experience':'Erlebnis','set.motion':'Bewegung & Animationen','set.motionSub':'Eingangs-, Diagramm- & Hover-Bewegung','set.ambient':'Umgebungshintergrund','set.ambientSub':'Aurora-Schein & Filmkorn',
     'set.goals':'Tagesziele','set.waterGoal':'Wasserziel (ml)','set.calorieGoal':'Kalorienziel (kcal)','set.proteinGoal':'Proteinziel (g)',
@@ -242,7 +240,6 @@ const I18N = {
 
   hi: {
     'intro.pre':'बादलों के ऊपर एक दुनिया',
-    'set.themeAuto':'ऑटो',
     'set.sky':'आकाशलोक','set.skySub':'जीवित आकाश आपकी घड़ी के साथ चलता है — सुबह सूर्योदय, दोपहर की बारिश, सूर्यास्त, कभी-कभी बर्फ़ और चाँदनी रातें। या अपनी पसंदीदा झलक चुनें।',
     'nav.thoughtsShort':'विचार',
     'sky.auto':'मेरी घड़ी','sky.dawn':'सूर्योदय','sky.day':'साफ़ दिन','sky.rain':'बारिश','sky.dusk':'सूर्यास्त','sky.snow':'बर्फ़बारी','sky.night':'रात',
@@ -296,7 +293,7 @@ const I18N = {
 
     'set.title':'सेटिंग्स','set.subtitle':'Zoi को निजीकृत करें और डेटा प्रबंधित करें',
     'set.profile':'प्रोफ़ाइल','set.yourName':'आपका नाम','set.namePh':'हम आपको क्या कहें?','set.weekStart':'सप्ताह आरंभ','set.sunday':'रविवार','set.monday':'सोमवार',
-    'set.appearance':'दिखावट','set.theme':'थीम','set.dark':'गहरा','set.light':'हल्का','set.language':'भाषा',
+    'set.appearance':'दिखावट','set.language':'भाषा',
     'set.accent':'एक्सेंट रंग','set.accentNote':'वह रंग जो पूरे Zoi में बहता है।',
     'set.experience':'अनुभव','set.motion':'मोशन और एनिमेशन','set.motionSub':'प्रवेश, चार्ट और होवर मोशन','set.ambient':'परिवेश पृष्ठभूमि','set.ambientSub':'ऑरोरा चमक और फ़िल्म ग्रेन',
     'set.goals':'दैनिक लक्ष्य','set.waterGoal':'पानी लक्ष्य (ml)','set.calorieGoal':'कैलोरी लक्ष्य (kcal)','set.proteinGoal':'प्रोटीन लक्ष्य (g)',

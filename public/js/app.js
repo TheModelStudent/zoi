@@ -16,7 +16,7 @@ const App = {
     this.tickDate();
     this.updateNotifBtn();
     Sky.start();                                 // the living skyworld canvas
-    this.applyTheme();                           // re-apply — 'auto' follows the sky's daylight
+    this.applyTheme();                           // re-apply now that the sky has a scene
     // flush pending cloud writes when the tab is hidden / closed
     document.addEventListener('visibilitychange', ()=>{
       if (document.visibilityState==='hidden') Store.flushNow();
@@ -267,8 +267,7 @@ const App = {
   /* ---------------- Theme ---------------- */
   applyTheme(){
     const s = Store.data.settings;
-    // v6 migration — adopt the living sky + clock-following theme once
-    if (s.sky === undefined){ s.sky = 'auto'; if (s.theme === 'dark') s.theme = 'auto'; }
+    if (s.sky === undefined) s.sky = 'auto';     // older saves: follow the clock
     let a = s.accent || '#8fd4ff', b = s.accent2 || '#4d7cff';
     // old default accent pairs (v2 purple, v3 gold) migrate to the v4 cinema blues
     if ((a === '#7c5cff' && b === '#4ad6c8') || (a === '#e3c27e' && b === '#9db8ff')){
@@ -278,15 +277,12 @@ const App = {
     document.documentElement.style.setProperty('--accent-2', b);
     document.body.classList.toggle('anim-off', s.animations === false);
     document.body.classList.toggle('no-ambient', s.ambient === false);
-    // let the sky re-resolve its scene + re-tint the UI vars first,
-    // so 'auto' theme reads the fresh scene's daylight
+    // let the sky re-resolve its scene and re-tint the UI colours
     if (window.Sky && Sky._cv){
       Sky.refresh();
       const sc = Sky.SCENES[Sky._sceneName];
       if (sc) Sky._applyUi(sc.ui);
     }
-    const light = s.theme === 'light' || (s.theme === 'auto' && window.Sky && Sky.isDaylight());
-    document.body.classList.toggle('light', light);
   },
 
   // count-up animation for .count[data-to] elements

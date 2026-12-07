@@ -24,7 +24,7 @@ const DEFAULTS = {
   game: { seenLevel: 0, unlocked: {}, focus: {} },
   settings: {
     accent: '#8fd4ff', accent2: '#4d7cff', weekStart: 1, name: 'there', notif: false,
-    animations: true, ambient: true, lang: 'en', theme: 'auto',
+    animations: true, ambient: true, lang: 'en',
     intro: true, sound: true, sky: 'auto',
     waterGoal: 2500, glassSize: 250, calorieGoal: 2200, proteinGoal: 100
   }
