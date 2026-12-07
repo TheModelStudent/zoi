@@ -2,7 +2,8 @@
    Zoi — reminders
    Works out the next 7 days of reminders from your data:
      • habits with a reminder time, on the days they're scheduled
-       (today's is skipped once the habit is done)
+       (today's is skipped once the habit is done, and a weekly habit's
+       once the week's count is reached)
      • parked thoughts with a reminder
      • regular tasks with a date and a time
    The Mac app takes the list and delivers them itself (see Zoi.swift).
@@ -20,7 +21,7 @@ const Reminders = {
       const d = D.addDays(new Date(), i);
       const key = D.key(d);
       for (const h of Store.habits()){
-        if (!h.reminderTime || !HabitLogic.scheduledOn(h, d)) continue;
+        if (!h.reminderTime || !HabitLogic.wantsReminder(h, d)) continue;
         const at = atTime(d, h.reminderTime);
         if (at <= now || (i === 0 && HabitLogic.isComplete(h, key))) continue;
         out.push({ id: `h:${h.id}:${key}`, title: h.name, body: t('rem.habit'), at });

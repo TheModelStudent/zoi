@@ -363,7 +363,7 @@ const App = {
       const hm = `${String(new Date().getHours()).padStart(2,'0')}:${String(new Date().getMinutes()).padStart(2,'0')}`;
       Store.habits().forEach(h=>{
         if (!h.reminderTime) return;
-        if (!HabitLogic.scheduledOn(h, new Date())) return;
+        if (!HabitLogic.wantsReminder(h, new Date())) return;
         const flagKey = `notified:${h.id}:${today}`;
         if (h.reminderTime===hm && !this._notifFlags) this._notifFlags={};
         if (h.reminderTime===hm && this._notifFlags && !this._notifFlags[flagKey] && !HabitLogic.isComplete(h, today)){

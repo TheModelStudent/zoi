@@ -14,7 +14,7 @@ const fs = require('fs');
 const vm = require('vm');
 const assert = require('assert');
 
-const ZONES = ['UTC', 'Europe/Berlin', 'America/Los_Angeles'];
+const ZONES = ['UTC', 'Europe/Berlin', 'America/Los_Angeles', 'America/Santiago'];
 
 /* ---- parent: run this file once per time zone ---- */
 if (!process.env.ZOI_TZ_RUN) {
@@ -45,10 +45,10 @@ const ctx = {
 };
 ctx.window = ctx; ctx.globalThis = ctx;
 vm.createContext(ctx);
-for (const f of ['sync.js', 'filesync.js', 'store.js']) {
+for (const f of ['sync.js', 'filesync.js', 'store.js', 'insights.js']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'js', f), 'utf8'), ctx, { filename: f });
 }
-const { Store, HabitLogic, TaskLogic, D } = ctx;
+const { Store, HabitLogic, TaskLogic, D, Plan, Insights } = ctx;
 Store.save = () => {};
 
 const fresh = () => {
@@ -182,6 +182,18 @@ check('imported logs older than the habit\'s creation date still count', () => {
   close(HabitLogic.completionRate(h, 30), 1);
 });
 
+check('a day whose midnight is skipped (Chile, 6 Sep 2026) is still counted', () => {
+  const h = habit({ createdAt: new Date(2026, 8, 1, 9).getTime() });
+  doneOn(h, ...range('2026-09-01', '2026-09-06'));
+  at(2026, 9, 6, 8);
+  assert.strictEqual(HabitLogic.currentStreak(h), 6);
+  assert.strictEqual(HabitLogic.longestStreak(h), 6);
+  close(HabitLogic.completionRate(h, 30), 1);
+  at(2026, 9, 7, 8);                                    // the day after, today open
+  assert.strictEqual(HabitLogic.currentStreak(h), 6);
+  close(HabitLogic.completionRate(h, 30), 1);
+});
+
 /* ---------- N× per week ---------- */
 check('3×/week: meeting the target each week is a perfect score, not 3/7', () => {
   at(2026, 4, 1, 8);                                    // Wed; this week (from Mon 30 Mar): 1 so far
@@ -223,6 +235,30 @@ check('weekly weeks follow the week-start setting', () => {
   assert.strictEqual(HabitLogic.currentStreak(h), 2);
 });
 
+check('weekly habits are due today only while the week is short', () => {
+  at(2026, 4, 1, 8);                                    // Wednesday
+  const h = habit({ frequency: { type: 'weekly', timesPerWeek: 2 } });
+  assert.strictEqual(HabitLogic.dueOn(h, D.noon()), true);
+  assert.strictEqual(HabitLogic.dueOn(h, D.parse('2026-03-31')), false);   // not done, past: doesn't count against you
+  doneOn(h, '2026-03-30', '2026-03-31');
+  assert.strictEqual(HabitLogic.dueOn(h, D.parse('2026-03-31')), true);
+  assert.strictEqual(HabitLogic.dueOn(h, D.noon()), false);                // week already met
+  assert.strictEqual(HabitLogic.wantsReminder(h, D.parse('2026-04-02')), false);
+  assert.strictEqual(HabitLogic.wantsReminder(h, D.parse('2026-04-06')), true);   // next week
+});
+
+check('score: done vs due over a period', () => {
+  at(2026, 4, 8, 20);
+  const daily = habit({ createdAt: new Date(2026, 0, 1).getTime() });
+  doneOn(daily, '2026-04-02', '2026-04-03', '2026-04-05', '2026-04-08');
+  const r = HabitLogic.score(daily, D.parse('2026-04-02'), D.parse('2026-04-08'));
+  assert.deepStrictEqual([r.done, r.due], [4, 7]);
+  const weekly = habit({ frequency: { type: 'weekly', timesPerWeek: 3 }, createdAt: new Date(2026, 0, 1).getTime() });
+  doneOn(weekly, ...range('2026-04-02', '2026-04-08'));  // 7 times, goal 3
+  const w = HabitLogic.score(weekly, D.parse('2026-04-02'), D.parse('2026-04-08'));
+  close(w.due, 3); close(w.done, 3);
+});
+
 /* ---------- checklists ---------- */
 check('adding a step to a checklist does not erase past completed days', () => {
   at(2026, 4, 3, 8);
@@ -245,7 +281,7 @@ check('longest streak is never shorter than the current one (random data)', () =
     const kinds = [{ type: 'daily' }, { type: 'custom', days: [1, 2, 4, 6] }, { type: 'weekly', timesPerWeek: 1 + Math.floor(rnd() * 5) }];
     const h = habit({ frequency: kinds[n % 3] });
     const p = 0.5 + rnd() * 0.5;
-    for (let i = 0; i < 120; i++) if (rnd() < p) doneOn(h, D.key(D.addDays(new Date(), -i)));
+    for (let i = 0; i < 120; i++) if (rnd() < p) doneOn(h, D.key(D.addDays(D.noon(), -i)));
     const cur = HabitLogic.currentStreak(h), best = HabitLogic.longestStreak(h), rate = HabitLogic.completionRate(h, 30);
     assert.ok(best >= cur, `${JSON.stringify(h.frequency)} at ${D.today()}: best ${best} < current ${cur}`);
     assert.ok(rate >= 0 && rate <= 1, `rate ${rate}`);
@@ -289,6 +325,95 @@ check('a 2×/week task stops asking once this week\'s two are done', () => {
   assert.strictEqual(TaskLogic.activeToday(tk), false);
   Store.data.taskLogs[tk.id]['2026-03-24'] = true; Store.data.taskLogs[tk.id]['2026-03-26'] = true;
   assert.strictEqual(TaskLogic.streak(tk), 4);
+});
+
+/* ---------- Today's plan ---------- */
+check('the plan puts things in a sensible order, with reasons', () => {
+  at(2026, 4, 1, 10);                                   // Wednesday 10:00, Monday weeks → 5 days left
+  const H = (id, extra) => { const h = habit(Object.assign({ id, name: id, createdAt: new Date(2026, 0, 1).getTime() }, extra)); Store.data.habits.push(h); return h; };
+  const T = (id, extra) => { const tk = task(Object.assign({ id, title: id, createdAt: Number(id.replace(/\D/g, '')) || 0 }, extra)); Store.data.tasks.push(tk); return tk; };
+  doneOn(H('A'), ...range('2026-03-28', '2026-03-31'));               // 4-day streak at stake
+  H('B', { reminderTime: '08:00' });                                   // reminder already passed
+  H('C', { frequency: { type: 'weekly', timesPerWeek: 3 } });          // 3 left, 5 days: fine
+  H('D', { frequency: { type: 'weekly', timesPerWeek: 5 } });          // 5 left, 5 days: needed today
+  doneOn(H('E'), '2026-04-01');                                        // done already
+  T('T1', { date: '2026-03-30' });                                     // overdue
+  T('T2', { urgent: true, important: true });                          // critical, no date
+  T('T3', { date: '2026-04-01', time: '14:00' });
+  T('T4', { date: '2026-04-01' });
+  T('T5'); T('T6'); T('T7'); T('T8');                                  // ordinary, no date
+  T('T9', { date: '2026-04-02' });                                     // tomorrow: not today
+  T('R1', { kind: 'recurring', recurrence: { type: 'daily' } });
+  const p = Plan.today();
+  assert.deepStrictEqual(Array.from(p.items, (i) => i.id), ['T1', 'D', 'T2', 'A', 'T4', 'B', 'T3', 'R1', 'C', 'T8', 'T7', 'T6']);
+  assert.strictEqual(p.more, 1);
+  assert.deepStrictEqual(Array.from(p.done, (i) => i.id), ['E']);
+  const why = (id) => p.items.find((i) => i.id === id).reasons.map((r) => r.code).join(',');
+  assert.strictEqual(why('T1'), 'overdue');
+  assert.strictEqual(why('D'), 'weekNeeds');
+  assert.strictEqual(why('A'), 'streak');
+  assert.strictEqual(p.items.find((i) => i.id === 'A').reasons[0].n, 4);
+  assert.strictEqual(why('B'), 'was');
+  assert.strictEqual(why('C'), 'weekLeft');
+});
+
+/* ---------- weekly Review ---------- */
+check('review: a brand-new user gets a starting tip and no numbers', () => {
+  at(2026, 4, 1, 10);
+  const r = Insights.week(0);
+  assert.strictEqual(r.empty, true);
+  assert.strictEqual(r.tip.code, 'start');
+  assert.strictEqual(r.habits.pct, null);
+  assert.strictEqual(r.rows.length, 0);
+});
+
+check('review: a one-day-old habit is "new", not a jump from zero', () => {
+  at(2026, 4, 1, 20);
+  const h = habit({ createdAt: new Date(2026, 3, 1, 9).getTime() }); Store.data.habits.push(h);
+  doneOn(h, '2026-04-01');
+  const r = Insights.week(0);
+  assert.strictEqual(r.rows.length, 1);
+  assert.strictEqual(r.rows[0].isNew, true);
+  assert.strictEqual(r.rows[0].delta, null);
+  assert.strictEqual(r.habits.prevPct, null);
+  close(r.habits.pct, 1);
+});
+
+check('review: a habit that slipped is named in the tip', () => {
+  at(2026, 4, 14, 20);
+  const h = habit({ name: 'Read', createdAt: new Date(2026, 0, 1).getTime() }); Store.data.habits.push(h);
+  doneOn(h, ...range('2026-04-01', '2026-04-07'), '2026-04-09', '2026-04-12');   // 7/7, then 2/7
+  const r = Insights.week(0);
+  close(r.rows[0].prevPct, 1); close(r.rows[0].pct, 2 / 6);   // today (14th) still open
+  assert.strictEqual(r.tip.code, 'slipped');
+  assert.strictEqual(r.tip.name, 'Read');
+});
+
+check('review: sleep is compared with habits only with enough nights on each side', () => {
+  at(2026, 4, 30, 20);
+  const h = habit({ createdAt: new Date(2026, 0, 1).getTime() }); Store.data.habits.push(h);
+  for (let i = 1; i <= 20; i++) {
+    const k = D.key(D.addDays(D.noon(), -i));
+    Store.data.sleep[k] = { hours: i % 2 ? 5.5 : 8 };
+    if (!(i % 2)) doneOn(h, k);
+  }
+  const r = Insights.week(0);
+  assert.ok(r.link, 'expected a sleep comparison');
+  close(r.link.good.pct, 1); close(r.link.short.pct, 0);
+  assert.strictEqual(r.tip.code, 'sleep');
+  Store.data.sleep = {}; for (let i = 1; i <= 3; i++) Store.data.sleep[D.key(D.addDays(D.noon(), -i))] = { hours: 8 };
+  assert.strictEqual(Insights.week(0).link, null);
+});
+
+check('review: tasks done count one-offs finished that week and repeating check-ins', () => {
+  at(2026, 4, 8, 20);
+  Store.data.tasks.push(task({ id: 'a', done: true, completedAt: new Date(2026, 3, 6, 15).getTime() }));
+  Store.data.tasks.push(task({ id: 'b', done: true, completedAt: new Date(2026, 2, 20, 15).getTime() }));   // earlier week
+  const r1 = task({ id: 'r', kind: 'recurring', recurrence: { type: 'daily' } }); Store.data.tasks.push(r1);
+  Store.data.taskLogs.r = { '2026-04-03': true, '2026-04-08': true, '2026-03-30': true };
+  const r = Insights.week(0);
+  assert.strictEqual(r.tasks.done, 3);       // a + two check-ins in 2–8 Apr
+  assert.strictEqual(r.tasks.prevDone, 1);   // the 30 Mar check-in
 });
 
 console.log(`  ${passed}/${passed + failed} passed`);

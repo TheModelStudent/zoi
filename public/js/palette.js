@@ -14,6 +14,7 @@ const Palette = {
       { ico:'heartPulse',  label:t('nav.selfcare'),  group:t('pal.nav'), run:()=>App.go('selfcare') },
       { ico:'parking',     label:t('nav.thoughts'),  group:t('pal.nav'), run:()=>App.go('thoughts') },
       { ico:'notes',       label:t('nav.notes'),     group:t('pal.nav'), run:()=>App.go('notes') },
+      { ico:'chart',       label:t('nav.review'),    group:t('pal.nav'), run:()=>App.go('review') },
       { ico:'settings',    label:t('nav.settings'),  group:t('pal.nav'), run:()=>App.go('settings') }
     ];
     const act = [

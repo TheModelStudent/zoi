@@ -8,7 +8,7 @@ Views.dashboard = {
     const todayDate = new Date();
     const settings = Store.data.settings;
 
-    const scheduledToday = habits.filter(h => HabitLogic.scheduledOn(h, todayDate));
+    const scheduledToday = habits.filter(h => HabitLogic.dueOn(h, todayDate));
     const doneToday = scheduledToday.filter(h => HabitLogic.isComplete(h, todayKey)).length;
     const todayPct = scheduledToday.length ? doneToday/scheduledToday.length : 0;
 
@@ -22,7 +22,7 @@ Views.dashboard = {
     const weekBars = [];
     for (let i=6;i>=0;i--){
       const d = D.addDays(todayDate, -i);
-      const sched = habits.filter(h=>HabitLogic.scheduledOn(h,d));
+      const sched = habits.filter(h=>HabitLogic.dueOn(h,d));
       const done = sched.filter(h=>HabitLogic.isComplete(h,D.key(d))).length;
       weekBars.push({ label: DOW_LABELS[d.getDay()], value: sched.length?Math.round(done/sched.length*100):0 });
     }
@@ -30,7 +30,7 @@ Views.dashboard = {
     const lineData = [];
     for (let i=29;i>=0;i--){
       const d = D.addDays(todayDate, -i);
-      const sched = habits.filter(h=>HabitLogic.scheduledOn(h,d));
+      const sched = habits.filter(h=>HabitLogic.dueOn(h,d));
       const done = sched.filter(h=>HabitLogic.isComplete(h,D.key(d))).length;
       lineData.push({ label: D.shortDate(d), value: sched.length?done/sched.length:0 });
     }
@@ -48,6 +48,16 @@ Views.dashboard = {
     const hour = new Date().getHours();
     const greet = hour<12?t('dash.greet.morning'):hour<18?t('dash.greet.afternoon'):t('dash.greet.evening');
     const remaining = scheduledToday.length-doneToday;
+
+    // today's plan: habits and tasks together, in the order worth doing them
+    const plan = Plan.today();
+    const planTotal = plan.items.length + plan.done.length + plan.more;
+    const planPct = planTotal ? plan.done.length / planTotal : 0;
+    const tasksDoneToday = plan.done.filter(i=>i.kind==='task').length;
+    const tasksOpen = plan.items.filter(i=>i.kind==='task').length + plan.more;
+    const focusMin = ((Store.data.game && Store.data.game.focus || {})[todayKey] || {}).min || 0;
+    const nowHM = `${String(new Date().getHours()).padStart(2,'0')}:${String(new Date().getMinutes()).padStart(2,'0')}`;
+    const next = plan.items.filter(i=>i.time && i.time >= nowHM).sort((a,b)=>a.time.localeCompare(b.time))[0];
 
     const mq = `${t('brand.tagline')} — ${t('intro.pre')} — ZOI — ${t('intro.tagline')} — 習慣 · 集中 · 思考 `;
     host.innerHTML = `
@@ -80,23 +90,30 @@ Views.dashboard = {
       </div>
 
       <section class="ed-sec">
-        <header class="es-head"><i>01</i><h3>${t('card.today')}</h3><span class="es-rule"></span>
-          <button class="btn sm" id="goTasks">${Icon.svg('plus',{size:14})} ${t('nav.tasks')}</button></header>
+        <header class="es-head"><i>01</i><h3>${t('plan.title')}</h3><span class="es-rule"></span>
+          <button class="btn sm" id="goReview">${Icon.svg('chart',{size:14})} ${t('nav.review')}</button></header>
         <div class="ed-cols c-5-7">
-          <div class="card">
-            <div class="ring-wrap" style="margin-bottom:18px">
-              ${Charts.ring(todayPct,{size:120,label:t('common.today')})}
+          <div class="card plan-summary">
+            <div class="ring-wrap">
+              ${Charts.ring(planPct,{size:120,label:t('common.today')})}
               <div class="meta">
-                <span class="big">${doneToday} / ${scheduledToday.length}</span>
-                <span class="small">${t('card.habitsCompleted')}</span>
-                <span class="small" style="margin-top:6px">${todayPct===1?t('common.perfectDay'):t('common.keepGoing')}</span>
+                <span class="big">${plan.done.length} / ${planTotal}</span>
+                <span class="small">${t('plan.doneOf')}</span>
+                <span class="small" style="margin-top:6px">${planTotal && !plan.items.length ? t('common.perfectDay') : t('common.keepGoing')}</span>
               </div>
             </div>
-            <div class="today-list" id="todayList"></div>
+            <div class="plan-facts">
+              <div><span>${Icon.svg('habits',{size:13})} ${t('nav.habits')}</span><b>${doneToday} / ${scheduledToday.length}</b></div>
+              <div><span>${Icon.svg('checkSquare',{size:13})} ${t('nav.tasks')}</span><b>${tasksDoneToday} / ${tasksDoneToday + tasksOpen}</b></div>
+              <div><span>${Icon.svg('timer',{size:13})} ${t('nav.focus')}</span><b>${focusMin ? fmtMinutes(focusMin) : '—'}</b></div>
+              ${next ? `<div class="pf-next"><span>${t('plan.next')}</span><b>${escapeHtml(next.title)} · ${fmtTime(next.time)}</b></div>` : ''}
+            </div>
           </div>
-          <div class="card">
-            <h4 class="card-title">${Icon.svg('checkSquare',{size:14})} ${t('dash.todayTasks')}</h4>
-            <div id="dashTasks" class="dash-tasks"></div>
+          <div class="card plan-card">
+            <h4 class="card-title">${Icon.svg('listChecks',{size:14})} ${t('plan.inOrder')}</h4>
+            <ol class="plan-list" id="planList"></ol>
+            ${plan.more ? `<button class="plan-more" id="planMore">${t('plan.more',{n:plan.more})} →</button>` : ''}
+            ${plan.done.length ? `<details class="plan-done"><summary>${t('plan.doneN',{n:plan.done.length})}</summary><ol class="plan-list" id="planDone"></ol></details>` : ''}
           </div>
         </div>
       </section>
@@ -162,39 +179,23 @@ Views.dashboard = {
         </div>
       </section>`;
 
-    const tl = host.querySelector('#todayList');
-    if (!scheduledToday.length){
-      tl.innerHTML = `<div class="empty" style="padding:24px">—</div>`;
-    } else {
-      scheduledToday.forEach(h => tl.appendChild(this.todayRow(h, todayKey)));
-    }
+    const pl = host.querySelector('#planList');
+    if (!plan.items.length){
+      pl.outerHTML = `<div class="empty plan-empty">${planTotal ? t('plan.allDone') : t('plan.empty')}</div>`;
+    } else plan.items.forEach((it, i)=>pl.appendChild(this.planRow(it, i+1, todayKey)));
+    const pd = host.querySelector('#planDone');
+    if (pd) plan.done.forEach((it)=>pd.appendChild(this.planRow(it, 0, todayKey)));
+    const pm = host.querySelector('#planMore');
+    if (pm) pm.addEventListener('click', ()=>App.go('tasks'));
 
     host.querySelector('#globalHeat').innerHTML = Charts.heatmap((key, date)=>{
-      const sched = habits.filter(h=>HabitLogic.scheduledOn(h,date));
+      const sched = habits.filter(h=>HabitLogic.dueOn(h,date));
       if (!sched.length) return -1;
       const done = sched.filter(h=>HabitLogic.isComplete(h,key)).length;
       return done/sched.length;
     }, {weeks:18, weekStart:settings.weekStart});
 
-    // today's tasks (active regular + recurring occurrences due today)
-    const dt = host.querySelector('#dashTasks');
-    const topTasks = Store.data.tasks.filter(tk=>TaskLogic.activeToday(tk)).sort((a,b)=>taskRank(b)-taskRank(a)||b.createdAt-a.createdAt).slice(0,6);
-    if (!topTasks.length){ dt.innerHTML = `<div class="empty" style="padding:22px;font-size:13px">${t('dash.caughtUp')}</div>`; }
-    else dt.innerHTML = topTasks.map(tk=>`<div class="dash-task ${priorityOf(tk).cls}">
-      <button class="task-check" data-done="${tk.id}"></button>
-      <span class="dt-ico">${Icon.svg(tk.icon||'checkSquare',{size:14})}</span>
-      <span class="dt-title">${escapeHtml(tk.title)}</span>
-      ${tk.kind==='recurring'?`<span class="rec-chip">${Icon.svg('repeat',{size:11})}</span>`:tk.repeatType==='count'?`<span class="rep-chip">${tk.repeatDone}/${tk.repeatTarget}</span>`:''}
-      ${tk.urgent?`<span class="ptag urgent">${Icon.svg('zap',{size:11})}</span>`:''}${tk.important?`<span class="ptag important">${Icon.svg('star',{size:11})}</span>`:''}
-      ${TaskLogic.overdue(tk)?`<span class="sched-chip late">${t('tasks.overdue')}</span>`:tk.kind==='regular'&&tk.date&&tk.time?`<span class="sched-chip">${Icon.svg('clock',{size:11})} ${fmtTime(tk.time)}</span>`:''}
-    </div>`).join('');
-    dt.querySelectorAll('[data-done]').forEach(b=>b.addEventListener('click',()=>{
-      const tk=Store.task(b.dataset.done); if(!tk) return;
-      if (tk.kind==='regular' && tk.repeatType==='count') Views.tasks.bumpCount(tk,1);
-      else Views.tasks.toggleDone(tk);
-    }));
-
-    host.querySelector('#goTasks').addEventListener('click',()=>App.go('tasks'));
+    host.querySelector('#goReview').addEventListener('click',()=>App.go('review'));
     host.querySelector('#goTasksHero').addEventListener('click',()=>App.go('tasks'));
     host.querySelector('#dashAdd').addEventListener('click',()=>Habits.openEditor());
     host.querySelector('#goFood').addEventListener('click',()=>{ Views.selfcare.tab='food'; App.go('selfcare'); });
@@ -205,36 +206,63 @@ Views.dashboard = {
     }));
   },
 
-  todayRow(h, todayKey){
-    const row = document.createElement('div');
-    row.className = 'today-row';
-    const complete = HabitLogic.isComplete(h, todayKey);
-    const e = Store.log(h.id, todayKey) || {};
-    let control;
-    if (h.goalType === 'count'){
-      control = `<div class="counter" data-id="${h.id}">
-        <button data-d="-1">${Icon.svg('minus',{size:14})}</button>
-        <span class="val">${e.count||0}/${h.targetCount} ${escapeHtml(h.unit||'')}</span>
-        <button data-d="1">${Icon.svg('plus',{size:14})}</button>
-      </div>`;
+  /* One line of the plan: number, the control to tick it off, and why it's here. */
+  planRow(it, num, todayKey){
+    const row = document.createElement('li');
+    row.className = 'plan-row' + (num ? '' : ' is-done');
+    const why = it.reasons ? it.reasons.map(r=>this.reasonText(r, it)).filter(Boolean) : [];
+    const late = it.reasons && it.reasons.some(r=>r.code==='overdue' || r.code==='was' || r.code==='weekNeeds');
+    let control, ico, color = 'var(--accent)';
+    if (it.kind === 'habit'){
+      const h = it.ref, e = Store.log(h.id, todayKey) || {};
+      const complete = HabitLogic.isComplete(h, todayKey);
+      color = h.color; ico = iconName(h);
+      control = h.goalType === 'count'
+        ? `<div class="counter"><button data-d="-1">${Icon.svg('minus',{size:14})}</button><span class="val">${e.count||0}/${h.targetCount} ${escapeHtml(h.unit||'')}</span><button data-d="1">${Icon.svg('plus',{size:14})}</button></div>`
+        : `<button class="checkbox ${complete?'done':''}" ${complete?`style="background:${h.color};border-color:transparent"`:''} aria-label="${escapeHtml(h.name)}">${complete?Icon.svg('check',{size:16,sw:3}):''}</button>`;
     } else {
-      control = `<button class="checkbox ${complete?'done':''}" data-id="${h.id}" ${complete?`style="background:${h.color};border-color:transparent"`:''}>${complete?Icon.svg('check',{size:16,sw:3}):''}</button>`;
+      const tk = it.ref, pr = priorityOf(tk);
+      const done = !num;
+      ico = tk.icon || 'checkSquare';
+      if (pr.rank === 3) color = '#ff2e44'; else if (pr.rank === 2) color = 'var(--red)'; else if (pr.rank === 1) color = 'var(--amber)';
+      control = (tk.kind==='regular' && tk.repeatType==='count' && !done)
+        ? `<div class="counter"><span class="val">${tk.repeatDone}/${tk.repeatTarget}</span><button data-d="1">${Icon.svg('plus',{size:14})}</button></div>`
+        : `<button class="checkbox ${done?'done':''}" aria-label="${escapeHtml(tk.title)}">${done?Icon.svg('check',{size:16,sw:3}):''}</button>`;
     }
-    const hasSteps = h.subtasks && h.subtasks.length;
-    const stepsDone = hasSteps ? h.subtasks.filter(s=>e.sub&&e.sub[s.id]).length : 0;
     row.innerHTML = `
-      <div class="h-ico" style="background:${h.color}1f;color:${h.color}">${Icon.svg(iconName(h),{size:19})}</div>
-      <div style="min-width:0">
-        <div class="h-name">${escapeHtml(h.name)}</div>
-        <div class="h-sub">${Icon.svg('flame',{size:12})} ${HabitLogic.currentStreak(h)}${hasSteps?` · ${Icon.svg('listChecks',{size:12})} ${stepsDone}/${h.subtasks.length}`:` · ${HabitLogic.frequencyLabel(h)}`}</div>
+      ${num ? `<span class="pr-num">${String(num).padStart(2,'0')}</span>` : ''}
+      <div class="h-ico" style="background:color-mix(in srgb, ${color} 14%, transparent);color:${color}">${Icon.svg(ico,{size:17})}</div>
+      <div class="pr-main">
+        <div class="pr-title">${escapeHtml(it.title || '')}</div>
+        ${why.length ? `<div class="pr-why ${late?'late':''}">${why.join(' · ')}</div>` : ''}
       </div>
-      <div class="spacer"></div>
       ${control}`;
-
     const cb = row.querySelector('.checkbox');
-    if (cb) cb.addEventListener('click',()=>{ Habits.toggle(h.id, todayKey); App.refresh(); });
     const counter = row.querySelector('.counter');
-    if (counter) counter.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{ Habits.incCount(h.id, todayKey, +b.dataset.d); App.refresh(); }));
+    if (it.kind === 'habit'){
+      if (cb) cb.addEventListener('click', ()=>{ Habits.toggle(it.id, todayKey); App.refresh(); });
+      if (counter) counter.querySelectorAll('button').forEach(b=>b.addEventListener('click', ()=>{ Habits.incCount(it.id, todayKey, +b.dataset.d); App.refresh(); }));
+    } else {
+      const tk = Store.task(it.id);
+      if (cb) cb.addEventListener('click', ()=>{ if (tk) Views.tasks.toggleDone(tk); });
+      if (counter) counter.querySelector('button').addEventListener('click', ()=>{ if (tk) Views.tasks.bumpCount(tk, 1); });
+    }
     return row;
+  },
+
+  reasonText(r, it){
+    switch (r.code){
+      case 'overdue':   return t('plan.r.overdue', { date: D.shortDate(D.parse(r.since)) });
+      case 'weekNeeds': return t('plan.r.weekNeeds', { left: r.left, days: r.days });
+      case 'weekLeft':  return t('plan.r.weekLeft', { left: r.left });
+      case 'streak':    return t('plan.r.streak', { n: r.n });
+      case 'at':        return t('plan.r.at', { time: fmtTime(r.time) });
+      case 'was':       return t('plan.r.was', { time: fmtTime(r.time) });
+      case 'critical': case 'urgent': case 'important': case 'dueToday': case 'anytime':
+        return t('plan.r.' + r.code);
+      case 'repeat':    return TaskLogic.recurrenceLabel(it.ref);
+      case 'habit':     return HabitLogic.frequencyLabel(it.ref);
+      default:          return '';
+    }
   }
 };

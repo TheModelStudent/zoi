@@ -147,9 +147,8 @@ const Habits = {
     const barData = [];
     for (let w=7; w>=0; w--){
       const start = D.startOfWeek(D.addDays(new Date(), -7*w), Store.data.settings.weekStart);
-      let sched=0, done=0;
-      for (let i=0;i<7;i++){ const d=D.addDays(start,i); if(d>new Date())continue; if(HabitLogic.scheduledOn(h,d)){sched++; if(HabitLogic.isComplete(h,D.key(d)))done++;} }
-      barData.push({ label: D.shortDate(start), value: sched?Math.round(done/sched*100):0 });
+      const r = HabitLogic.score(h, start, D.addDays(start, 6));
+      barData.push({ label: D.shortDate(start), value: r.due ? Math.round(Math.min(1, r.done/r.due)*100) : 0 });
     }
     const rgb = this.hexToRgb(h.color);
     const todayK = D.today();

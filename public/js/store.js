@@ -344,6 +344,9 @@ function minutesBetween(from, to){
   return mins;
 }
 window.minutesBetween = minutesBetween;
+// 135 → "2h 15m", 45 → "45m"
+function fmtMinutes(m){ m = Math.round(m || 0); const h = Math.floor(m / 60), r = m % 60; return h ? (r ? `${h}h ${r}m` : `${h}h`) : `${r}m`; }
+window.fmtMinutes = fmtMinutes;
 // task priority rank: urgent+important highest
 function taskRank(t){ return (t.urgent?2:0) + (t.important?1:0); }
 window.taskRank = taskRank;
@@ -368,6 +371,9 @@ const D = {
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   },
   today(){ return D.key(); },
+  // the same day at 12:00. Day-by-day loops start from noon, because in some
+  // time zones midnight itself is skipped when the clocks change.
+  noon(date){ const d = date ? new Date(date) : new Date(); d.setHours(12,0,0,0); return d; },
   parse(key){ const [y,m,dd]=key.split('-').map(Number); return new Date(y,m-1,dd); },
   addDays(date, n){ const d = new Date(date); d.setDate(d.getDate()+n); return d; },
   dow(date){ return new Date(date).getDay(); }, // 0=Sun
@@ -412,7 +418,7 @@ window.DOW_LABELS = DOW_LABELS;
    Streaks are counted in check-ins across an unbroken run of such weeks. */
 function weeklyStreaks(doneOn, target, weeks = 104){
   const ws = (Store.data && Store.data.settings && Store.data.settings.weekStart != null) ? Store.data.settings.weekStart : 1;
-  const today = new Date(); today.setHours(0,0,0,0);
+  const today = D.noon();
   const thisWeek = D.startOfWeek(today, ws);
   let best = 0, run = 0;
   for (let w = weeks - 1; w >= 0; w--){
@@ -489,15 +495,60 @@ const HabitLogic = {
     let first = habit.createdAt ? new Date(habit.createdAt) : null;
     const keys = Object.keys(Store.data.logs[habit.id] || {}).sort();
     if (keys.length){ const k = D.parse(keys[0]); if (!first || k < first) first = k; }
-    if (first) first.setHours(0,0,0,0);
-    return first;
+    return first ? D.noon(first) : null;
+  },
+  // check-ins in the week (per your week-start setting) that contains `date`
+  doneInWeek(habit, date){
+    const ws = Store.data.settings.weekStart != null ? Store.data.settings.weekStart : 1;
+    return D.weekDates(date || new Date(), ws).filter((d)=>HabitLogic.isComplete(habit, D.key(d))).length;
+  },
+  // Does this day count toward the habit? Every-day and chosen-day habits: on
+  // their days. "N× per week": on days it was done, and today while the week
+  // is still short. Used for today's count, the plan and the day-by-day charts.
+  dueOn(habit, date){
+    const target = HabitLogic.perWeek(habit);
+    if (!target) return HabitLogic.scheduledOn(habit, date);
+    const k = D.key(date);
+    if (HabitLogic.isComplete(habit, k)) return true;
+    return k === D.today() && HabitLogic.doneInWeek(habit, date) < target;
+  },
+  // should a reminder go out that day? A weekly habit stops reminding once
+  // this week's count is reached.
+  wantsReminder(habit, date){
+    const target = HabitLogic.perWeek(habit);
+    if (!target) return HabitLogic.scheduledOn(habit, date);
+    const ws = Store.data.settings.weekStart != null ? Store.data.settings.weekStart : 1;
+    const sameWeek = D.key(D.startOfWeek(date, ws)) === D.key(D.startOfWeek(new Date(), ws));
+    return !sameWeek || HabitLogic.doneInWeek(habit, new Date()) < target;
+  },
+  // check-ins done vs due between two days (inclusive), from the day the habit
+  // was made, with today counted only once it's done. "N× per week" habits are
+  // due N a week (pro rata), and doing more than that doesn't count extra.
+  score(habit, from, to){
+    const todayK = D.today();
+    let a = D.noon(from); const b = D.noon(to);
+    const first = HabitLogic.firstDay(habit);
+    if (first && first > a) a = first;
+    const target = HabitLogic.perWeek(habit);
+    let done = 0, due = 0, span = 0;
+    for (let d = a; d <= b; d = D.addDays(d, 1)){
+      const k = D.key(d);
+      if (k > todayK) break;
+      const ok = HabitLogic.isComplete(habit, k);
+      if (k === todayK && !ok) continue;
+      span++;
+      if (target){ if (ok) done++; }
+      else if (HabitLogic.scheduledOn(habit, d)){ due++; if (ok) done++; }
+    }
+    if (target){ due = target * span / 7; done = Math.min(done, due); }
+    return { done, due, span };
   },
   // current streak counting only scheduled days (today may still be open)
   currentStreak(habit){
     const target = HabitLogic.perWeek(habit);
     if (target) return weeklyStreaks((k)=>HabitLogic.isComplete(habit, k), target).current;
     let streak = 0;
-    let d = new Date(); d.setHours(0,0,0,0);
+    let d = D.noon();
     let first = true;
     for (let i=0; i<730; i++){
       const dateKey = D.key(d);
@@ -515,37 +566,19 @@ const HabitLogic = {
     const target = HabitLogic.perWeek(habit);
     if (target) return weeklyStreaks((k)=>HabitLogic.isComplete(habit, k), target).best;
     let best = 0, run = 0;
-    let d = D.addDays(new Date(), -730); d.setHours(0,0,0,0);
-    const end = new Date(); end.setHours(0,0,0,0);
-    while (d <= end){
+    const todayK = D.today();
+    for (let d = D.addDays(D.noon(), -730); D.key(d) <= todayK; d = D.addDays(d, 1)){
       if (HabitLogic.scheduledOn(habit, d)){
         if (HabitLogic.isComplete(habit, D.key(d))){ run++; best = Math.max(best, run); }
-        else if (+d !== +end) run = 0;          // today may still be open
+        else if (D.key(d) !== todayK) run = 0;  // today may still be open
       }
-      d = D.addDays(d, 1);
     }
     return best;
   },
-  // share of the last N days' check-ins that were done. Counts only from the
-  // day the habit was made, and today only once it's done. "N× per week"
-  // habits are measured against N a week, not against every day.
+  // share of the last N days' check-ins that were done (see score())
   completionRate(habit, days=30){
-    const today = new Date(); today.setHours(0,0,0,0);
-    let from = D.addDays(today, -(days-1));
-    const first = HabitLogic.firstDay(habit);
-    if (first && first > from) from = first;
-    const target = HabitLogic.perWeek(habit);
-    let scheduled = 0, done = 0, span = 0;
-    for (let d = from; d <= today; d = D.addDays(d, 1)){
-      const ok = HabitLogic.isComplete(habit, D.key(d));
-      const isToday = +d === +today;
-      if (isToday && !ok) continue;
-      span++;
-      if (target){ if (ok) done++; continue; }
-      if (HabitLogic.scheduledOn(habit, d)){ scheduled++; if (ok) done++; }
-    }
-    if (target) return span ? Math.min(1, done / (target * span / 7)) : 0;
-    return scheduled ? done/scheduled : 0;
+    const r = HabitLogic.score(habit, D.addDays(D.noon(), -(days-1)), D.noon());
+    return r.due ? Math.min(1, r.done / r.due) : 0;
   },
   frequencyLabel(habit){
     const f = habit.frequency || {type:'daily'};
@@ -607,7 +640,7 @@ const TaskLogic = {
     const target = TaskLogic.perWeek(task);
     if (target) return weeklyStreaks((k)=>Store.taskDoneOn(task.id, k), target).current;
     let streak = 0, first = true;
-    let d = new Date(); d.setHours(0,0,0,0);
+    let d = D.noon();
     for (let i=0;i<730;i++){
       const key = D.key(d);
       if (TaskLogic.scheduledOn(task, d)){
